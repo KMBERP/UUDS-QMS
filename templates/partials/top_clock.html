@@ -1,22 +1,31 @@
-
 <style>
 .live-clock{
-  display:inline-flex;align-items:center;gap:10px;white-space:nowrap;
-  background:linear-gradient(90deg,#0c4a7a,#0e6ab0 55%,#0891b2);
-  border:1.5px solid rgba(125,211,252,.55);
-  border-radius:999px;padding:7px 14px;
-  box-shadow:0 0 14px rgba(14,165,233,.35), inset 0 1px 0 rgba(255,255,255,.2);
-  color:#fff;font-size:12px;font-weight:700;min-height:38px;
+  display:inline-flex;align-items:center;gap:14px;white-space:nowrap;
+  background:linear-gradient(135deg,#06285c 0%,#0a4d9c 55%,#0284c7 100%);
+  border:1.5px solid rgba(56,189,248,.68);
+  border-radius:14px;padding:8px 20px;
+  box-shadow:0 6px 18px rgba(6,40,92,.25), 0 0 18px rgba(14,165,233,.32), inset 0 1px 0 rgba(255,255,255,.28);
+  color:#fff;font-weight:700;min-height:46px;
 }
-.live-clock .clock-day{opacity:.9;letter-spacing:.3px;text-transform:uppercase;font-size:11px}
-.live-clock .clock-date{border-left:1px solid rgba(255,255,255,.3);padding-left:10px;font-size:12px}
+.live-clock .clock-icon{
+  color:#7dd3fc;font-size:17px;display:inline-flex;align-items:center;
+  filter:drop-shadow(0 0 6px rgba(125,211,252,.55));
+}
+.live-clock .clock-day{
+  color:#7dd3fc;letter-spacing:.6px;text-transform:uppercase;font-size:13px;font-weight:800;
+}
+.live-clock .clock-date{
+  border-left:1px solid rgba(255,255,255,.28);padding-left:14px;
+  font-size:14.5px;font-weight:700;color:#f1f5f9;
+}
 .live-clock .clock-time{
-  border-left:1px solid rgba(255,255,255,.3);padding-left:10px;
-  font-variant-numeric:tabular-nums;font-weight:800;font-size:13px;
-  text-shadow:0 0 8px rgba(125,211,252,.6);
+  border-left:1px solid rgba(255,255,255,.28);padding-left:14px;
+  font-variant-numeric:tabular-nums;font-weight:800;font-size:17px;letter-spacing:.4px;
+  color:#ffffff;text-shadow:0 0 12px rgba(125,211,252,.65);
 }
 </style>
 <div class="live-clock" id="liveClock" title="Local time">
+  <span class="clock-icon"><i class="bi bi-clock-fill"></i></span>
   <span class="clock-day" id="clockDay">—</span>
   <span class="clock-date" id="clockDate">—</span>
   <span class="clock-time" id="clockTime">—</span>
