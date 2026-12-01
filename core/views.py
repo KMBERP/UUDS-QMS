@@ -5,7 +5,7 @@ from django.contrib import messages
 from django.db import transaction
 from django.utils import timezone
 from datetime import timedelta
-from django.db.models import Count
+from django.db.models import Count, Q
 from suppliers.models import (
     Supplier, Assessment, SupplierDocument, CapabilityLine,
     SupplierCompliance, AssessmentAuditLog, SystemAuditLog,
@@ -17,55 +17,47 @@ from suppliers.audit import log_event
 @login_required
 def dashboard(request):
     today = timezone.now().date()
-    total_suppliers = Supplier.objects.count()
-    active_suppliers = Supplier.objects.filter(status='ACTIVE').count()
-    enhanced_suppliers = Supplier.objects.filter(status='ENHANCED').count()
-    suspended_suppliers = Supplier.objects.filter(status__in=['SUSPENDED', 'WITHDRAWN']).count()
-    other_suppliers = Supplier.objects.exclude(
-        status__in=['ACTIVE', 'ENHANCED', 'SUSPENDED', 'WITHDRAWN']
-    ).count()
-
-    expiring_60 = Supplier.objects.filter(
-        date_expiry__lte=today + timedelta(days=60),
-        date_expiry__gte=today,
-    ).count()
-
-    # Latest assessment band per supplier for distribution (prefer latest overall)
-    assessed_ids = set(
-        Assessment.objects.filter(year=2026).values_list('supplier_id', flat=True).distinct()
+    agg = Supplier.objects.aggregate(
+        total=Count('id'),
+        active=Count('id', filter=Q(status='ACTIVE')),
+        enhanced=Count('id', filter=Q(status='ENHANCED')),
+        suspended=Count('id', filter=Q(status__in=['SUSPENDED', 'WITHDRAWN'])),
+        expiring_60=Count('id', filter=Q(date_expiry__lte=today + timedelta(days=60), date_expiry__gte=today)),
+        local=Count('id', filter=Q(location='LOCAL')),
+        foreign=Count('id', filter=Q(location='FOREIGN')),
+        onsite=Count('id', filter=Q(default_audit_type='ONSITE')),
+        desktop=Count('id', filter=Q(default_audit_type='DESKTOP')),
+        ref_note=Count('id', filter=Q(default_audit_type='REF_NOTE')),
     )
-    not_assessed = Supplier.objects.exclude(id__in=assessed_ids).count()
+    total_suppliers = agg['total']
+    active_suppliers = agg['active']
+    enhanced_suppliers = agg['enhanced']
+    suspended_suppliers = agg['suspended']
+    other_suppliers = max(0, total_suppliers - active_suppliers - enhanced_suppliers - suspended_suppliers)
+    expiring_60 = agg['expiring_60']
+    local_suppliers = agg['local']
+    foreign_suppliers = agg['foreign']
+    onsite_count = agg['onsite']
+    desktop_count = agg['desktop']
+    ref_note_count = agg['ref_note']
 
-    # Count unique suppliers by their latest assessment band in 2026
+    # Count unique suppliers by their latest assessment band in 2026 (single query)
     latest_by_supplier = {}
-    for a in Assessment.objects.filter(year=2026).order_by('supplier_id', '-period_end', '-created_at'):
-        if a.supplier_id not in latest_by_supplier:
-            latest_by_supplier[a.supplier_id] = a
+    for a in Assessment.objects.filter(year=2026).order_by('supplier_id', '-period_end', '-created_at').values(
+        'supplier_id', 'performance_band', 'overall_kpi'
+    ):
+        sid = a['supplier_id']
+        if sid not in latest_by_supplier:
+            latest_by_supplier[sid] = a
 
-    satisfactory_count = sum(
-        1 for a in latest_by_supplier.values() if a.performance_band == 'SATISFACTORY'
-    )
-    # Enhanced in chart = UNSATISFACTORY band
-    enhanced_band_count = sum(
-        1 for a in latest_by_supplier.values() if a.performance_band == 'UNSATISFACTORY'
-    )
-    critical_count = sum(
-        1 for a in latest_by_supplier.values() if a.performance_band == 'CRITICAL'
-    )
-    # Chart "Enhanced" uses status ENHANCED; also show band enhanced_band_count for assessment chart
-    # Assessment distribution chart: Satisfactory / Enhanced (unsat) / Critical / Not Assessed
+    not_assessed = max(0, total_suppliers - len(latest_by_supplier))
+    satisfactory_count = sum(1 for a in latest_by_supplier.values() if a['performance_band'] == 'SATISFACTORY')
+    enhanced_band_count = sum(1 for a in latest_by_supplier.values() if a['performance_band'] == 'UNSATISFACTORY')
+    critical_count = sum(1 for a in latest_by_supplier.values() if a['performance_band'] == 'CRITICAL')
     chart_enhanced = enhanced_band_count
 
-    # Average overall KPI across latest 2026 assessments
-    kpi_vals = [float(a.overall_kpi) for a in latest_by_supplier.values() if a.overall_kpi is not None]
+    kpi_vals = [float(a['overall_kpi']) for a in latest_by_supplier.values() if a['overall_kpi'] is not None]
     average_kpi = round(sum(kpi_vals) / len(kpi_vals), 2) if kpi_vals else None
-
-    local_suppliers = Supplier.objects.filter(location='LOCAL').count()
-    foreign_suppliers = Supplier.objects.filter(location='FOREIGN').count()
-
-    onsite_count = Supplier.objects.filter(default_audit_type='ONSITE').count()
-    desktop_count = Supplier.objects.filter(default_audit_type='DESKTOP').count()
-    ref_note_count = Supplier.objects.filter(default_audit_type='REF_NOTE').count()
 
     def pct(n):
         return f"{(100 * n / total_suppliers):.1f}" if total_suppliers else "0"

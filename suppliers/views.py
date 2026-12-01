@@ -4,7 +4,7 @@ from django.shortcuts import render, get_object_or_404, redirect
 from django.urls import reverse
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
-from django.db.models import Q
+from django.db.models import Q, Count
 from django.utils import timezone
 from datetime import timedelta
 from decimal import Decimal
@@ -129,40 +129,44 @@ def supplier_list(request):
     if scope_f:
         qs = qs.filter(scope=scope_f)
 
-    # Stats across full ASL (not filtered)
-    all_s = Supplier.objects.all()
-    total_suppliers = all_s.count()
-    active_suppliers = all_s.filter(status='ACTIVE').count()
-    suspended_suppliers = all_s.filter(status__in=['SUSPENDED', 'ENHANCED']).count()
-    expired_suppliers = all_s.filter(date_expiry__lt=today).count()
-    expiring_90 = all_s.filter(date_expiry__gte=today, date_expiry__lte=today + timedelta(days=90)).count()
+    # Stats across full ASL in 1 query
+    all_s = list(Supplier.objects.only(
+        'id', 'status', 'date_expiry',
+        'criticality_product', 'criticality_regulatory', 'criticality_process', 'criticality_continuity'
+    ))
+    total_suppliers = len(all_s)
+    active_suppliers = sum(1 for s in all_s if s.status == 'ACTIVE')
+    suspended_suppliers = sum(1 for s in all_s if s.status in ('SUSPENDED', 'ENHANCED'))
+    expired_suppliers = sum(1 for s in all_s if s.date_expiry and s.date_expiry < today)
+    expiring_90 = sum(1 for s in all_s if s.date_expiry and today <= s.date_expiry <= today + timedelta(days=90))
     high_critical = sum(1 for s in all_s if s.criticality_level in ('HIGH', 'CRITICAL'))
 
     def pct(n):
         return f"{(100 * n / total_suppliers):.1f}" if total_suppliers else "0"
 
-    # Enrich rows with latest KPI / audit / docs for detail panel (JSON)
-    import json
+    # Annotate docs_count & fetch latest assessment per supplier in 2 total queries (no N+1)
+    qs_list = list(qs.annotate(docs_count=Count('documents', distinct=True)))
+    latest_by_sup = {}
+    for a in Assessment.objects.order_by('supplier_id', '-year', '-period_end').values(
+        'supplier_id', 'overall_kpi', 'performance_band', 'period', 'year'
+    ):
+        sid = a['supplier_id']
+        if sid not in latest_by_sup:
+            latest_by_sup[sid] = a
+
     detail_map = {}
-    for s in qs[:200]:
-        latest = s.assessments.order_by('-year', '-period_end').first()
+    for s in qs_list[:200]:
+        latest = latest_by_sup.get(s.pk)
         next_due = s.next_audit_due or s.date_expiry
-        days_exp = None
-        if s.date_expiry:
-            days_exp = (s.date_expiry - today).days
-        docs_count = 0
-        try:
-            docs_count = s.documents.count()
-        except Exception:
-            pass
+        days_exp = (s.date_expiry - today).days if s.date_expiry else None
         detail_map[str(s.pk)] = {
-            'kpi': str(latest.overall_kpi) if latest and latest.overall_kpi is not None else None,
+            'kpi': str(latest['overall_kpi']) if latest and latest['overall_kpi'] is not None else None,
             'band': (
                 {'SATISFACTORY': 'Satisfactory', 'UNSATISFACTORY': 'Needs Attention',
-                 'CRITICAL': 'Critical', 'NO_DATA': 'Not Assessed'}.get(latest.performance_band, latest.performance_band or 'Not Assessed')
+                 'CRITICAL': 'Critical', 'NO_DATA': 'Not Assessed'}.get(latest['performance_band'], latest['performance_band'] or 'Not Assessed')
                 if latest else 'Not Assessed'
             ),
-            'period': f"{latest.period} {latest.year}" if latest else '—',
+            'period': f"{latest['period']} {latest['year']}" if latest else '—',
             'last_audit': s.date_added.strftime('%d %b %Y') if s.date_added else '—',
             'next_due': next_due.strftime('%d %b %Y') if next_due else '—',
             'audit_status': (
@@ -170,7 +174,7 @@ def supplier_list(request):
                 ('Due Soon' if next_due and (next_due - today).days <= 30 else 'Scheduled')
             ) if next_due else '—',
             'days_to_expiry': days_exp,
-            'docs_count': docs_count,
+            'docs_count': getattr(s, 'docs_count', 0),
             'approval': s.date_added.strftime('%d %b %Y') if s.date_added else '—',
             'expiry': s.date_expiry.strftime('%d %b %Y') if s.date_expiry else '—',
             'criticality': s.criticality_level,
@@ -178,12 +182,12 @@ def supplier_list(request):
         }
 
     return render(request, 'suppliers/list.html', {
-        'suppliers': qs,
+        'suppliers': qs_list,
         'q': q,
         'location_f': location_f,
         'status_f': status_f,
         'scope_f': scope_f,
-        'total': qs.count(),
+        'total': len(qs_list),
         'total_suppliers': total_suppliers,
         'active_suppliers': active_suppliers,
         'suspended_suppliers': suspended_suppliers,
@@ -209,7 +213,9 @@ def supplier_detail(request, pk):
     try:
         documents = list(supplier.documents.all())
         capabilities = list(supplier.capabilities.all())
-        compliance = _ensure_compliance(supplier)
+        compliance = SupplierCompliance.objects.filter(supplier=supplier).first()
+        if compliance is None:
+            compliance = _ensure_compliance(supplier)
     except Exception:
         pass
     # Handle POST mutations on detail page (QA / Admin only)
@@ -422,11 +428,17 @@ def assessment_list(request):
     focus_year = int(year_f) if year_f else 2026
     focus_period = period_f or 'Q1'
 
-    suppliers = Supplier.objects.exclude(status__in=['WITHDRAWN', 'INACTIVE']).order_by('asl_number')
+    all_active_suppliers = list(
+        Supplier.objects.exclude(status__in=['WITHDRAWN', 'INACTIVE'])
+        .annotate(history_count=Count('assessments'))
+        .order_by('asl_number')
+    )
+    suppliers = all_active_suppliers
     if location_f:
-        suppliers = suppliers.filter(location=location_f)
+        suppliers = [s for s in suppliers if s.location == location_f]
     if q:
-        suppliers = suppliers.filter(Q(name__icontains=q) | Q(asl_number__icontains=q))
+        ql = q.lower()
+        suppliers = [s for s in suppliers if ql in (s.name or '').lower() or ql in (s.asl_number or '').lower()]
 
     # Latest assessment per supplier for focus period if set, else latest overall
     assessments_qs = Assessment.objects.select_related('supplier').all()
@@ -474,7 +486,7 @@ def assessment_list(request):
                 'band': band,
                 'eval_date': a.evaluation_date,
                 'assessment_id': a.pk,
-                'history_count': s.assessments.count(),
+                'history_count': getattr(s, 'history_count', 0),
             })
         else:
             rows.append({
@@ -492,7 +504,7 @@ def assessment_list(request):
                 'band': 'Not Assessed',
                 'eval_date': None,
                 'assessment_id': None,
-                'history_count': s.assessments.count(),
+                'history_count': getattr(s, 'history_count', 0),
             })
 
     # Band filter (UI labels)
@@ -507,14 +519,14 @@ def assessment_list(request):
     elif band_f in ('NOT_ASSESSED', 'NO_DATA'):
         rows = [r for r in rows if r['band'] == 'Not Assessed']
 
-    # Summary (from current rows before empty filter - use unfiltered for KPI cards)
+    # Summary (from unfiltered active suppliers)
     all_for_stats = []
-    for s in Supplier.objects.exclude(status__in=['WITHDRAWN', 'INACTIVE']):
+    for s in all_active_suppliers:
         a = focus_map.get(s.id)
         if a and a.overall_kpi is not None:
             all_for_stats.append(a)
 
-    total_suppliers = Supplier.objects.exclude(status__in=['WITHDRAWN', 'INACTIVE']).count()
+    total_suppliers = len(all_active_suppliers)
     satisfactory_count = sum(1 for a in all_for_stats if display_band(a.overall_kpi, a.performance_band) == 'Satisfactory')
     attention_count = sum(1 for a in all_for_stats if display_band(a.overall_kpi, a.performance_band) == 'Needs Attention')
     critical_count = sum(1 for a in all_for_stats if display_band(a.overall_kpi, a.performance_band) == 'Critical')
@@ -1437,7 +1449,7 @@ def system_history(request):
 
     from .models import SystemAuditLog
     from django.core.paginator import Paginator
-    from django.db.models import Q
+    from django.db.models import Q, Count
 
     qs = SystemAuditLog.objects.select_related('user').all()
 
