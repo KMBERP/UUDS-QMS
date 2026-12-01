@@ -3,15 +3,27 @@ Django settings for UUDS QMS Portal
 UUDS Aero DWC LLC - Quality Management System
 """
 
+import os
 from pathlib import Path
+from urllib.parse import urlparse, parse_qs
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = 'django-insecure-uuds-qms-portal-dwc-2026-premium-key-change-in-prod'
+# Load local .env if present (so PC and Vercel can share the same DATABASE_URL)
+_env_file = BASE_DIR / '.env'
+if _env_file.exists():
+    for _line in _env_file.read_text(encoding='utf-8').splitlines():
+        _line = _line.strip()
+        if _line and not _line.startswith('#') and '=' in _line:
+            _k, _v = _line.split('=', 1)
+            os.environ.setdefault(_k.strip(), _v.strip().strip('"').strip("'"))
 
-DEBUG = True
+SECRET_KEY = os.environ.get('SECRET_KEY', 'django-insecure-uuds-qms-portal-dwc-2026-premium-key-change-in-prod')
+
+DEBUG = os.environ.get('DEBUG', 'True').lower() in ('1', 'true', 'yes')
 
 ALLOWED_HOSTS = ['*']
+CSRF_TRUSTED_ORIGINS = ['https://*.vercel.app']
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -58,12 +70,34 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'uudsqms.wsgi.application'
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+_db_url = os.environ.get('DATABASE_URL') or os.environ.get('POSTGRES_URL')
+if _db_url:
+    _u = urlparse(_db_url)
+    _qs = parse_qs(_u.query)
+    _opts = {}
+    if 'sslmode' in _qs:
+        _opts['sslmode'] = _qs['sslmode'][0]
+    elif 'neon.tech' in (_u.hostname or ''):
+        _opts['sslmode'] = 'require'
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.postgresql',
+            'NAME': _u.path.lstrip('/'),
+            'USER': _u.username or '',
+            'PASSWORD': _u.password or '',
+            'HOST': _u.hostname or '',
+            'PORT': str(_u.port or 5432),
+            'OPTIONS': _opts,
+            'CONN_MAX_AGE': 600,
+        }
     }
-}
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
+        }
+    }
 
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},

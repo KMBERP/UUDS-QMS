@@ -15,5 +15,5 @@ pandas>=2.0.0
 # Production-style server for office LAN (launcher uses this)
 waitress>=3.0.0
 
-# Optional — only if you switch from SQLite to PostgreSQL later
-# psycopg[binary]>=3.2
+# PostgreSQL driver (for shared Vercel + PC database)
+psycopg[binary]>=3.2
