@@ -534,7 +534,7 @@
           <div class="asl-section-header"><span>ASL Health</span></div>
           <div class="asl-detail-body">
             <div class="health-layout">
-              <div class="health-donut" id="healthDonut" style="background:{% if total_suppliers %}conic-gradient(#0ca66f 0 {{ active_percentage }}%, #e63745 {{ active_percentage }}% 100%){% else %}conic-gradient(#cbd5e1 0 100%){% endif %}">
+              <div class="health-donut" id="healthDonut" style="background:{% if total_suppliers %}conic-gradient(#00F5A0 0 {{ active_percentage }}%, #FF2E63 {{ active_percentage }}% 100%){% else %}conic-gradient(rgba(0,242,254,0.22) 0 100%){% endif %}">
                 <div class="health-donut-center">
                   <div class="health-donut-val">{{ total_suppliers }}</div>
                   <div class="health-donut-lbl">Total</div>
@@ -636,8 +636,9 @@ function fillDetail(row) {
   const kpi = extra.kpi ? parseFloat(extra.kpi) : null;
   document.getElementById('dKpi').innerHTML = kpi !== null ? (kpi.toFixed(2) + ' <span style="font-size:11px">/ 5</span>') : '—';
   const pct = kpi !== null ? Math.min(100, (kpi / 5) * 100) : 0;
-  const color = kpi === null ? '#94a3b8' : (kpi >= 3 ? '#19a76f' : (kpi >= 1.5 ? '#f59e0b' : '#ef4444'));
-  document.getElementById('kpiRing').style.background = `conic-gradient(${color} 0 ${pct}%, #dfe8e4 ${pct}% 100%)`;
+  const color = kpi === null ? '#64748b' : (kpi >= 3 ? '#00F5A0' : (kpi >= 1.5 ? '#FF9E00' : '#FF2E63'));
+  const track = document.body.classList.contains('theme-dark') ? 'rgba(0, 242, 254, 0.12)' : '#dfe8e4';
+  document.getElementById('kpiRing').style.background = `conic-gradient(${color} 0 ${pct}%, ${track} ${pct}% 100%)`;
   document.getElementById('dBand').textContent = extra.band || '—';
   document.getElementById('dBand').className = 'performance-value' + (kpi !== null && kpi >= 3 ? ' performance-green' : '');
   document.getElementById('dPeriod').textContent = extra.period || '—';

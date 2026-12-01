@@ -282,14 +282,15 @@
 {% block extra_js %}
 <script>
 Chart.defaults.font.family = "Inter, system-ui, sans-serif";
-Chart.defaults.color = "#58677b";
+const isDarkHud = document.body.classList.contains('theme-dark');
+Chart.defaults.color = isDarkHud ? "#94A3B8" : "#58677b";
 const valueLabelPlugin = {
   id: 'valueLabelPlugin',
   afterDatasetsDraw(chart) {
     const ctx = chart.ctx;
     ctx.save();
-    ctx.font = "700 12px sans-serif";
-    ctx.fillStyle = "#26354a";
+    ctx.font = "700 12px 'Rajdhani', sans-serif";
+    ctx.fillStyle = document.body.classList.contains('theme-dark') ? "#F8FAFC" : "#26354a";
     chart.data.datasets.forEach((dataset, di) => {
       const meta = chart.getDatasetMeta(di);
       meta.data.forEach((el, i) => {
@@ -308,14 +309,18 @@ const valueLabelPlugin = {
   }
 };
 
+const gridStroke = isDarkHud ? "rgba(255, 255, 255, 0.06)" : "#edf0f4";
+
 new Chart(document.getElementById("assessmentChart"), {
   type: "bar", plugins: [valueLabelPlugin],
   data: {
     labels: ["Satisfactory", "Enhanced", "Critical", "Not Assessed"],
     datasets: [{
       data: [{{ satisfactory_count }}, {{ chart_enhanced }}, {{ critical_count }}, {{ not_assessed }}],
-      backgroundColor: ["#0b9969", "#df8100", "#e3232e", "#655be9"],
-      borderRadius: 7, maxBarThickness: 64
+      backgroundColor: ["#00F5A0", "#FF9E00", "#FF2E63", "#9D4EDD"],
+      borderColor: ["#00F5A0", "#FF9E00", "#FF2E63", "#9D4EDD"],
+      borderWidth: 1,
+      borderRadius: 8, maxBarThickness: 64
     }]
   },
   options: {
@@ -323,7 +328,7 @@ new Chart(document.getElementById("assessmentChart"), {
     plugins: { legend: { display: false } },
     scales: {
       x: { grid: { display: false }, ticks: { font: { size: 12 } } },
-      y: { beginAtZero: true, ticks: { stepSize: 5, font: { size: 12 } }, grid: { color: "#edf0f4" } }
+      y: { beginAtZero: true, ticks: { stepSize: 5, font: { size: 12 } }, grid: { color: gridStroke } }
     }
   }
 });
@@ -336,8 +341,8 @@ new Chart(document.getElementById("auditStrategyChart"), {
       {
         label: "Target",
         data: [18, 24, 6],
-        backgroundColor: "rgba(148,163,184,0.35)",
-        borderColor: "rgba(100,116,139,0.7)",
+        backgroundColor: "rgba(148,163,184,0.22)",
+        borderColor: "rgba(148,163,184,0.5)",
         borderWidth: 1,
         borderRadius: 6,
         barPercentage: 0.7,
@@ -345,8 +350,8 @@ new Chart(document.getElementById("auditStrategyChart"), {
       },
       {
         label: "Actual",
-        data: [0, 48, 0],
-        backgroundColor: ["#22c55e", "#8b5cf6", "#06b6d4"],
+        data: [{{ onsite_count }}, {{ desktop_count }}, {{ ref_note_count }}],
+        backgroundColor: ["#00F5A0", "#9D4EDD", "#00F2FE"],
         borderRadius: 6,
         barPercentage: 0.7,
         categoryPercentage: 0.65
@@ -361,7 +366,7 @@ new Chart(document.getElementById("auditStrategyChart"), {
       tooltip: { mode: "index", intersect: false }
     },
     scales: {
-      x: { beginAtZero: true, max: 50, grid: { color: "rgba(148,163,184,0.2)" }, ticks: { font: { size: 10 } } },
+      x: { beginAtZero: true, max: 50, grid: { color: gridStroke }, ticks: { font: { size: 10 } } },
       y: { grid: { display: false }, ticks: { font: { size: 11, weight: "600" } } }
     }
   }
@@ -373,8 +378,8 @@ new Chart(document.getElementById("statusChart"), {
     labels: ["Active", "Enhanced", "Suspended", "Other"],
     datasets: [{
       data: [{{ active_suppliers }}, {{ enhanced_suppliers }}, {{ suspended_suppliers }}, {{ other_suppliers }}],
-      backgroundColor: ["#139b4f", "#db8100", "#e12832", "#768395"],
-      borderRadius: 5, barThickness: 25
+      backgroundColor: ["#00F5A0", "#FF9E00", "#FF2E63", "#00F2FE"],
+      borderRadius: 6, barThickness: 25
     }]
   },
   options: {
@@ -382,7 +387,7 @@ new Chart(document.getElementById("statusChart"), {
     layout: { padding: { right: 25 } },
     plugins: { legend: { display: false } },
     scales: {
-      x: { beginAtZero: true, ticks: { stepSize: 5, font: { size: 11 } }, grid: { color: "#edf1f5" } },
+      x: { beginAtZero: true, ticks: { stepSize: 5, font: { size: 11 } }, grid: { color: gridStroke } },
       y: { grid: { display: false }, ticks: { font: { size: 12 } } }
     }
   }
@@ -394,8 +399,9 @@ new Chart(document.getElementById("locationChart"), {
     labels: ["Local", "Foreign"],
     datasets: [{
       data: [{{ local_suppliers }}, {{ foreign_suppliers }}],
-      backgroundColor: ["#2768df", "#7436e8"],
-      borderWidth: 0, hoverOffset: 3
+      backgroundColor: ["#00F2FE", "#9D4EDD"],
+      borderColor: isDarkHud ? "#0B1120" : "#ffffff",
+      borderWidth: 2, hoverOffset: 4
     }]
   },
   options: {
@@ -411,9 +417,9 @@ new Chart(document.getElementById("kpiWeightRadar"), {
     datasets: [{
       label: "KPI Weight %",
       data: [30, 30, 20, 10, 10],
-      backgroundColor: "rgba(14,165,233,0.22)",
-      borderColor: "#0ea5e9",
-      pointBackgroundColor: ["#08a46e","#e32c38","#f09714","#6d3be7","#12a5ca"],
+      backgroundColor: "rgba(0, 242, 254, 0.22)",
+      borderColor: "#00F2FE",
+      pointBackgroundColor: ["#00F5A0","#FF2E63","#FF9E00","#9D4EDD","#00F2FE"],
       pointBorderColor: "#fff",
       pointRadius: 5,
       borderWidth: 2
@@ -433,9 +439,9 @@ new Chart(document.getElementById("kpiWeightRadar"), {
       r: {
         min: 0, max: 35,
         ticks: { display: false },
-        grid: { color: "rgba(100,116,139,0.2)" },
-        angleLines: { color: "rgba(100,116,139,0.18)" },
-        pointLabels: { font: { size: 10, weight: "600" }, color: "#475569" }
+        grid: { color: isDarkHud ? "rgba(0, 242, 254, 0.14)" : "rgba(100,116,139,0.2)" },
+        angleLines: { color: isDarkHud ? "rgba(0, 242, 254, 0.14)" : "rgba(100,116,139,0.18)" },
+        pointLabels: { font: { size: 10, weight: "600" }, color: isDarkHud ? "#CBD5E1" : "#475569" }
       }
     }
   }

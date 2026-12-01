@@ -1,31 +1,34 @@
 <style>
 .live-clock{
   display:inline-flex;align-items:center;gap:14px;white-space:nowrap;
-  background:linear-gradient(135deg,#06285c 0%,#0a4d9c 55%,#0284c7 100%);
-  border:1.5px solid rgba(56,189,248,.68);
-  border-radius:14px;padding:8px 20px;
-  box-shadow:0 6px 18px rgba(6,40,92,.25), 0 0 18px rgba(14,165,233,.32), inset 0 1px 0 rgba(255,255,255,.28);
-  color:#fff;font-weight:700;min-height:46px;
+  background:rgba(10,16,29,0.85);
+  backdrop-filter:blur(14px);
+  -webkit-backdrop-filter:blur(14px);
+  border:1px solid rgba(0,242,254,0.38);
+  border-radius:9999px;padding:7px 20px;
+  box-shadow:0 0 18px rgba(0,242,254,0.18), inset 0 1px 0 rgba(255,255,255,0.12);
+  color:#fff;font-weight:700;min-height:44px;
 }
 .live-clock .clock-icon{
-  color:#7dd3fc;font-size:17px;display:inline-flex;align-items:center;
-  filter:drop-shadow(0 0 6px rgba(125,211,252,.55));
+  color:#00F2FE;font-size:16px;display:inline-flex;align-items:center;
+  filter:drop-shadow(0 0 8px rgba(0,242,254,0.65));
 }
 .live-clock .clock-day{
-  color:#7dd3fc;letter-spacing:.6px;text-transform:uppercase;font-size:13px;font-weight:800;
+  color:#00F2FE;letter-spacing:.8px;text-transform:uppercase;font-size:12.5px;font-weight:800;
 }
 .live-clock .clock-date{
-  border-left:1px solid rgba(255,255,255,.28);padding-left:14px;
-  font-size:14.5px;font-weight:700;color:#f1f5f9;
+  border-left:1px solid rgba(0,242,254,0.22);padding-left:14px;
+  font-size:14px;font-weight:600;color:#E2E8F0;
 }
 .live-clock .clock-time{
-  border-left:1px solid rgba(255,255,255,.28);padding-left:14px;
-  font-variant-numeric:tabular-nums;font-weight:800;font-size:17px;letter-spacing:.4px;
-  color:#ffffff;text-shadow:0 0 12px rgba(125,211,252,.65);
+  border-left:1px solid rgba(0,242,254,0.22);padding-left:14px;
+  font-family:'Rajdhani','Plus Jakarta Sans',sans-serif;
+  font-variant-numeric:tabular-nums;font-weight:700;font-size:19px;letter-spacing:.6px;
+  color:#FFFFFF;text-shadow:0 0 12px rgba(0,242,254,0.55);
 }
 </style>
 <div class="live-clock" id="liveClock" title="Local time">
-  <span class="clock-icon"><i class="bi bi-clock-fill"></i></span>
+  <span class="clock-icon"><i class="bi bi-clock"></i></span>
   <span class="clock-day" id="clockDay">—</span>
   <span class="clock-date" id="clockDate">—</span>
   <span class="clock-time" id="clockTime">—</span>
