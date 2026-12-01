@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+{% block title %}System History{% endblock %}
+{% block topbar_theme %}theme-default{% endblock %}
+{% block page_header %}
+<h1><i class="bi bi-clock-history text-primary"></i> System History</h1>
+<div class="sub">Full activity trail · creates, updates, imports, logins · immutable</div>
+{% endblock %}
+{% block content %}
+<style>
+.hist-page{font-size:14px}
+.hist-toolbar{
+  background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:12px 14px;
+  display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px;
+  box-shadow:0 4px 14px rgba(15,23,42,.05)
+}
+.hist-toolbar .form-control,.hist-toolbar .form-select{
+  height:36px;font-size:13px;border-radius:8px;border-color:#dbe3ec;min-width:120px
+}
+.hist-card{
+  background:#fff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;
+  box-shadow:0 4px 16px rgba(15,23,42,.06)
+}
+.hist-table{margin:0;font-size:13px}
+.hist-table thead th{
+  background:#f8fafc;font-size:11px;letter-spacing:.04em;color:#64748b;
+  text-transform:uppercase;font-weight:700;border-bottom:1px solid #e2e8f0;
+  white-space:nowrap;padding:10px 12px
+}
+.hist-table td{padding:10px 12px;vertical-align:top;border-color:#f1f5f9}
+.hist-table tbody tr{transition:background .15s}
+.hist-table tbody tr:hover{background:#f8fafc}
+.badge-action{
+  display:inline-block;font-size:11px;font-weight:700;padding:3px 8px;border-radius:6px;
+  letter-spacing:.02em
+}
+.ba-CREATE{background:#ecfdf5;color:#047857}
+.ba-UPDATE{background:#eff6ff;color:#1d4ed8}
+.ba-DELETE{background:#fef2f2;color:#b91c1c}
+.ba-IMPORT{background:#f5f3ff;color:#6d28d9}
+.ba-EXPORT{background:#f0f9ff;color:#0369a1}
+.ba-LOGIN{background:#f0fdf4;color:#15803d}
+.ba-LOGOUT{background:#f8fafc;color:#475569}
+.ba-OVERRIDE{background:#fff7ed;color:#c2410c}
+.ba-VIEW{background:#f1f5f9;color:#475569}
+.changes-box{
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:11.5px;line-height:1.45;color:#334155;
+  max-width:420px;word-break:break-word
+}
+.change-line{margin-bottom:2px}
+.change-field{color:#64748b;font-weight:600}
+.change-old{color:#b91c1c;text-decoration:line-through;opacity:.85}
+.change-new{color:#047857;font-weight:600}
+.hist-meta{font-size:11.5px;color:#94a3b8}
+.hist-count{font-size:13px;color:#64748b;margin-bottom:10px}
+.pagination .page-link{font-size:13px}
+.empty-state{padding:48px;text-align:center;color:#94a3b8}
+</style>
+
+<div class="hist-page">
+  <form method="get" class="hist-toolbar">
+    <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Search record / notes / user…" style="flex:1;min-width:180px;max-width:280px">
+    <select name="action" class="form-select" style="width:130px">
+      <option value="">All actions</option>
+      {% for a in actions %}
+      <option value="{{ a }}" {% if action_f == a %}selected{% endif %}>{{ a }}</option>
+      {% endfor %}
+    </select>
+    <select name="model" class="form-select" style="width:150px">
+      <option value="">All models</option>
+      {% for m in models_used %}
+      <option value="{{ m }}" {% if model_f == m %}selected{% endif %}>{{ m }}</option>
+      {% endfor %}
+    </select>
+    <input type="text" name="user" value="{{ user_f }}" class="form-control" placeholder="User" style="width:120px">
+    <input type="date" name="from" value="{{ date_from }}" class="form-control" style="width:145px" title="From">
+    <input type="date" name="to" value="{{ date_to }}" class="form-control" style="width:145px" title="To">
+    <button type="submit" class="btn btn-primary btn-sm px-3"><i class="bi bi-funnel me-1"></i>Filter</button>
+    <a href="{% url 'system_history' %}" class="btn btn-outline-secondary btn-sm">Reset</a>
+  </form>
+
+  <div class="hist-count"><strong>{{ total }}</strong> event{{ total|pluralize }} recorded</div>
+
+  <div class="hist-card">
+    <div class="table-responsive">
+      <table class="table hist-table mb-0">
+        <thead>
+          <tr>
+            <th>When</th>
+            <th>User</th>
+            <th>Action</th>
+            <th>Record</th>
+            <th>Changes</th>
+            <th>IP / Path</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for log in logs %}
+          <tr>
+            <td class="text-nowrap">
+              <div class="fw-semibold">{{ log.timestamp|date:"d M Y" }}</div>
+              <div class="hist-meta">{{ log.timestamp|date:"H:i:s" }}</div>
+            </td>
+            <td>
+              <div class="fw-semibold">{{ log.username_snapshot|default:log.user.username|default:"system" }}</div>
+            </td>
+            <td><span class="badge-action ba-{{ log.action }}">{{ log.action }}</span></td>
+            <td>
+              <div class="fw-semibold">{{ log.object_repr|default:"—" }}</div>
+              <div class="hist-meta">{{ log.model_name }}{% if log.object_id %} · #{{ log.object_id }}{% endif %}</div>
+              {% if log.notes %}<div class="hist-meta mt-1">{{ log.notes|truncatechars:80 }}</div>{% endif %}
+            </td>
+            <td>
+              <div class="changes-box">
+                {% if log.changes %}
+                  {% for field, vals in log.changes.items %}
+                    {% if vals.old is not None or vals.new is not None %}
+                    <div class="change-line">
+                      <span class="change-field">{{ field }}</span>:
+                      <span class="change-old">{{ vals.old|default:"∅" }}</span>
+                      →
+                      <span class="change-new">{{ vals.new|default:"∅" }}</span>
+                    </div>
+                    {% else %}
+                    <div class="change-line"><span class="change-field">{{ field }}</span>: {{ vals }}</div>
+                    {% endif %}
+                  {% endfor %}
+                {% else %}
+                  <span class="text-muted">—</span>
+                {% endif %}
+              </div>
+            </td>
+            <td>
+              <div class="hist-meta">{{ log.ip_address|default:"—" }}</div>
+              <div class="hist-meta">{{ log.path|truncatechars:40 }}</div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="6" class="empty-state">No history events yet. Changes will appear here as users work in the portal.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {% if page_obj.has_other_pages %}
+  <nav class="mt-3">
+    <ul class="pagination pagination-sm">
+      {% if page_obj.has_previous %}
+      <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}&q={{ q }}&action={{ action_f }}&model={{ model_f }}&user={{ user_f }}&from={{ date_from }}&to={{ date_to }}">Prev</a></li>
+      {% endif %}
+      <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span></li>
+      {% if page_obj.has_next %}
+      <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}&q={{ q }}&action={{ action_f }}&model={{ model_f }}&user={{ user_f }}&from={{ date_from }}&to={{ date_to }}">Next</a></li>
+      {% endif %}
+    </ul>
+  </nav>
+  {% endif %}
+</div>
+{% endblock %}

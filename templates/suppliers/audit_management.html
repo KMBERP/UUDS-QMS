@@ -1,0 +1,420 @@
+{% extends "base.html" %}
+{% block title %}Audit Management{% endblock %}
+{% block topbar_theme %}theme-audit{% endblock %}
+{% block page_header %}
+<h1><i class="bi bi-clipboard2-check text-primary"></i> Audit Management</h1>
+<div class="sub">Track scheduled, due, and overdue supplier audits — override next-due dates with a logged reason</div>
+{% endblock %}
+{% block content %}
+<style>.audit-panel-head{display:flex!important;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}</style>
+
+<style>
+.audit-kpi{border-radius:16px;background:#fff;border:1px solid #e6edf5;box-shadow:0 8px 24px rgba(15,23,42,.06);padding:18px 20px;display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:92px;transition:.22s ease}
+.audit-kpi:hover{transform:translateY(-3px);box-shadow:0 12px 28px rgba(15,23,42,.12),0 0 24px rgba(37,99,235,.14)}
+.audit-kpi .icon{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font-size:22px;flex:0 0 auto}
+.audit-kpi .value{font-size:28px;font-weight:800;line-height:1;color:#10233f}
+.audit-kpi .label{font-size:12px;color:#667085;margin-top:5px}
+.audit-kpi .spark{font-size:28px;opacity:.95}
+.audit-shell{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(400px,.88fr);gap:16px;align-items:start}
+.audit-card{background:#fff;border:1px solid #e6edf5;border-radius:16px;box-shadow:0 8px 24px rgba(15,23,42,.06);overflow:hidden;transition:.22s ease}
+.audit-card:hover{box-shadow:0 12px 30px rgba(15,23,42,.12),0 0 22px rgba(37,99,235,.10)}
+.audit-toolbar{padding:14px;border-bottom:1px solid #e8eef5;display:flex;gap:10px;flex-wrap:wrap}
+.audit-toolbar .search-wrap{position:relative;flex:1;min-width:220px}
+.audit-toolbar .search-wrap i{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:#64748b}
+.audit-table-wrap{max-height:620px;overflow:auto}
+.audit-table-wrap table{margin:0}
+.audit-table-wrap thead th{position:sticky;top:0;z-index:2;background:#f8fafc;font-size:11px;letter-spacing:.04em;color:#667085}
+.audit-row.is-selected{background:#fff7d6!important;box-shadow:inset 3px 0 #f5b301}
+.audit-panel-head{padding:14px 16px;border-bottom:1px solid #e8eef5;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.supplier-hero{padding:16px}
+.supplier-title{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.supplier-icon{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#eaf3ff;color:#0d6efd;font-size:18px}
+.info-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border-top:1px solid #edf2f7}
+.info-cell{padding:12px 14px;border-right:1px solid #edf2f7;border-bottom:1px solid #edf2f7}
+.info-cell:nth-child(3n){border-right:none}
+.info-label{font-size:11px;color:#7b8794;margin-bottom:4px}
+.info-value{font-size:13px;font-weight:700;color:#1f2937}
+.mini-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:16px}
+.timeline{padding:12px 16px}
+.timeline-item{display:grid;grid-template-columns:26px 105px 1fr auto;gap:10px;align-items:center;padding:11px 0;border-bottom:1px solid #eef2f6}
+.timeline-item:last-child{border-bottom:none}
+.dot{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px}
+.dot.done{background:#e8f7ef;color:#0f9f6e}
+.dot.future{background:#eaf3ff;color:#0d6efd}
+.dot.pending{background:#f1f5f9;color:#64748b}
+.health-wrap{padding:14px;display:flex;gap:18px;align-items:center}
+.donut{width:120px;height:120px;border-radius:50%;position:relative;display:grid;place-items:center;flex:0 0 auto}
+.donut:after{content:'';position:absolute;width:78px;height:78px;border-radius:50%;background:white}
+.donut-center{position:relative;z-index:1;text-align:center}
+.donut-center strong{display:block;font-size:25px;color:#10233f}
+.donut-center span{font-size:10px;color:#667085}
+.health-legend{flex:1;font-size:12px}
+.health-row{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid #eef2f6}
+.attention{padding:14px}
+.attention-item{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #eef2f6;font-size:12px}
+.override-modern{padding:14px 16px}
+.override-modern .override-box{background:#fff9f1;border:1px solid #fed7aa;border-radius:12px;padding:14px}
+.footer-count{padding:12px 14px;border-top:1px solid #eef2f6;font-size:12px;color:#667085;display:flex;justify-content:space-between;align-items:center}
+@media(max-width:1200px){.audit-shell{grid-template-columns:1fr}.mini-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:768px){.mini-grid{grid-template-columns:1fr}.info-grid{grid-template-columns:1fr 1fr}.info-cell:nth-child(3n){border-right:1px solid #edf2f7}.info-cell:nth-child(2n){border-right:none}}
+</style>
+
+{% widthratio on_schedule under_program 100 as health_pct %}
+{% if under_program == 0 %}{% widthratio 0 1 100 as health_pct %}{% endif %}
+
+<div class="row g-3 mb-3">
+  <div class="col-6 col-xl-3">
+    <div class="audit-kpi">
+      <div class="d-flex align-items-center gap-3">
+        <div class="icon" style="background:#fff4d6;color:#f5a400"><i class="bi bi-people-fill"></i></div>
+        <div><div class="value">{{ under_program }}</div><div class="label">Under audit program</div></div>
+      </div>
+      <div class="spark" style="color:#f5a400"><i class="bi bi-graph-up-arrow"></i></div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="audit-kpi">
+      <div class="d-flex align-items-center gap-3">
+        <div class="icon" style="background:#fff0db;color:#ff7a00"><i class="bi bi-calendar2-week"></i></div>
+        <div><div class="value">{{ due_30 }}</div><div class="label">Due within 30 days</div></div>
+      </div>
+      <div class="spark" style="color:#ff7a00"><i class="bi bi-graph-up"></i></div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="audit-kpi">
+      <div class="d-flex align-items-center gap-3">
+        <div class="icon" style="background:#ffe7ea;color:#ef233c"><i class="bi bi-exclamation-lg"></i></div>
+        <div><div class="value">{{ overdue }}</div><div class="label">Overdue</div></div>
+      </div>
+      <div class="spark" style="color:#ef233c"><i class="bi bi-activity"></i></div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="audit-kpi">
+      <div class="d-flex align-items-center gap-3">
+        <div class="icon" style="background:#e7f8f1;color:#0fa36b"><i class="bi bi-check-lg"></i></div>
+        <div><div class="value">{{ on_schedule }}</div><div class="label">On schedule</div></div>
+      </div>
+      <div class="spark" style="color:#0fa36b"><i class="bi bi-graph-up-arrow"></i></div>
+    </div>
+  </div>
+</div>
+
+<div class="audit-shell">
+  <section class="audit-card">
+    <div class="audit-toolbar">
+      <form method="get" class="d-flex flex-wrap gap-2 w-100" id="auditFilter">
+        <div class="search-wrap">
+          <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Search by supplier..." id="auditSearch">
+          <i class="bi bi-search"></i>
+        </div>
+        <select name="type" class="form-select form-select-sm auto-submit" style="width:140px">
+          <option value="">All types</option>
+          <option value="ONSITE" {% if type_f == 'ONSITE' %}selected{% endif %}>On-site</option>
+          <option value="DESKTOP" {% if type_f == 'DESKTOP' %}selected{% endif %}>Desktop</option>
+          <option value="REF_NOTE" {% if type_f == 'REF_NOTE' %}selected{% endif %}>To Be Confirmed</option>
+        </select>
+        <select name="status" class="form-select form-select-sm auto-submit" style="width:140px" id="statusFilter">
+          <option value="">All statuses</option>
+          <option value="Overdue" {% if status_f == 'Overdue' %}selected{% endif %}>Overdue</option>
+          <option value="Due Soon" {% if status_f == 'Due Soon' %}selected{% endif %}>Due Soon</option>
+          <option value="Scheduled" {% if status_f == 'Scheduled' %}selected{% endif %}>Scheduled</option>
+        </select>
+        <button type="submit" class="btn btn-sm btn-outline-primary px-3"><i class="bi bi-funnel"></i></button>
+      </form>
+    </div>
+    <div class="audit-table-wrap">
+      <table class="table table-premium table-hover align-middle mb-0">
+        <thead>
+          <tr><th>Supplier</th><th>Type</th><th>Last Audit</th><th>Next Due</th><th>Days</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+        {% for r in rows %}
+          <tr class="audit-row {% if selected and selected.supplier.pk == r.supplier.pk %}is-selected{% endif %}"
+              data-id="{{ r.supplier.pk }}"
+              data-name="{{ r.supplier.name }}"
+              data-asl="{{ r.supplier.asl_number }}"
+              data-type="{{ r.supplier.get_default_audit_type_display }}"
+              data-freq="{{ r.supplier.audit_frequency_months }}"
+              data-last="{% if r.last_audit %}{{ r.last_audit|date:'M d, Y' }}{% else %}—{% endif %}"
+              data-due="{% if r.next_due %}{{ r.next_due|date:'Y-m-d' }}{% endif %}"
+              data-due-display="{% if r.next_due %}{{ r.next_due|date:'M d, Y' }}{% else %}—{% endif %}"
+              data-status="{{ r.status }}"
+              data-loc="{{ r.supplier.get_location_display }}"
+              data-days="{% if r.days is not None %}{{ r.days }}{% endif %}"
+              data-risk="{{ r.risk }}"
+              data-profile="{% url 'supplier_detail' r.supplier.pk %}"
+              style="cursor:pointer">
+            <td>
+              <strong>{{ r.supplier.name|truncatechars:30 }}</strong>
+              <div class="small text-muted">{{ r.supplier.get_location_display }} supplier · {{ r.supplier.asl_number }}</div>
+            </td>
+            <td class="small">{{ r.supplier.get_default_audit_type_display }}</td>
+            <td class="small">{% if r.last_audit %}{{ r.last_audit|date:"M d, Y" }}{% else %}—{% endif %}</td>
+            <td class="small {% if r.status == 'Overdue' %}text-danger fw-semibold{% endif %}">{% if r.next_due %}{{ r.next_due|date:"M d, Y" }}{% else %}—{% endif %}</td>
+            <td class="small {% if r.days is not None and r.days < 0 %}text-danger fw-bold{% endif %}">{% if r.days is not None %}{{ r.days }}{% else %}—{% endif %}</td>
+            <td>
+              {% if r.status == 'Overdue' %}<span class="badge-status badge-suspended">Overdue</span>
+              {% elif r.status == 'Due Soon' %}<span class="badge-status badge-enhanced">Due Soon</span>
+              {% else %}<span class="badge-status badge-active">Scheduled</span>{% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="6" class="text-center text-muted py-5">No suppliers match filters.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="footer-count">
+      <span>Showing {{ rows|length }} supplier{{ rows|length|pluralize }}</span>
+      <span class="text-muted">Audit Management</span>
+    </div>
+  </section>
+
+  <aside class="d-flex flex-column gap-3">
+    <section class="audit-card" id="detailPanel">
+      <div class="audit-panel-head">
+        <strong>Selected Supplier</strong>
+          <button type="button" class="btn btn-sm btn-glow-cyan ms-auto" data-bs-toggle="modal" data-bs-target="#scheduleAuditModal" id="scheduleAuditBtn">
+            <i class="bi bi-calendar-plus me-1"></i> Schedule Audit
+          </button>
+        <div class="d-flex gap-2">
+          <a href="{% if selected %}{% url 'supplier_detail' selected.supplier.pk %}{% else %}#{% endif %}" class="btn btn-sm btn-outline-primary" id="btnProfile">
+            <i class="bi bi-card-checklist me-1"></i>View Profile
+          </a>
+          <a href="{% if selected %}{% url 'assessment_list' %}?q={{ selected.supplier.asl_number }}{% else %}#{% endif %}" class="btn btn-sm btn-outline-primary" id="btnHistory">
+            <i class="bi bi-journal-text me-1"></i>Audit History
+          </a>
+        </div>
+      </div>
+      <div class="supplier-hero">
+        <div class="supplier-title">
+          <div class="supplier-icon"><i class="bi bi-building"></i></div>
+          <div class="flex-grow-1">
+            <div class="fw-bold" id="dName">{% if selected %}{{ selected.supplier.name }}{% else %}Select a supplier{% endif %}</div>
+          </div>
+          <span id="dStatus">
+            {% if selected %}
+              {% if selected.status == 'Overdue' %}<span class="badge-status badge-suspended">Overdue</span>
+              {% elif selected.status == 'Due Soon' %}<span class="badge-status badge-enhanced">Due Soon</span>
+              {% else %}<span class="badge-status badge-active">Scheduled</span>{% endif %}
+            {% endif %}
+          </span>
+        </div>
+        <div class="info-grid">
+          <div class="info-cell"><div class="info-label">ASL</div><div class="info-value" id="dAsl">{% if selected %}{{ selected.supplier.asl_number }}{% else %}—{% endif %}</div></div>
+          <div class="info-cell"><div class="info-label">Location</div><div class="info-value" id="dLoc">{% if selected %}{{ selected.supplier.get_location_display }} supplier{% else %}—{% endif %}</div></div>
+          <div class="info-cell"><div class="info-label">Days until due</div><div class="info-value" id="dDays">{% if selected and selected.days is not None %}{{ selected.days }} days{% else %}—{% endif %}</div></div>
+          <div class="info-cell"><div class="info-label">Audit type</div><div class="info-value" id="dType">{% if selected %}{{ selected.supplier.get_default_audit_type_display }}{% else %}—{% endif %}</div></div>
+          <div class="info-cell"><div class="info-label">Last audit</div><div class="info-value" id="dLast">{% if selected and selected.last_audit %}{{ selected.last_audit|date:"M d, Y" }}{% else %}—{% endif %}</div></div>
+          <div class="info-cell"><div class="info-label">Program status</div><div class="info-value" id="dProgram">{% if selected %}{{ selected.status }}{% else %}—{% endif %}</div></div>
+          <div class="info-cell"><div class="info-label">Frequency</div><div class="info-value" id="dFreq">{% if selected %}Every {{ selected.supplier.audit_frequency_months }} months{% else %}—{% endif %}</div></div>
+          <div class="info-cell"><div class="info-label">Next due (calculated)</div><div class="info-value" id="dDue">{% if selected and selected.next_due %}{{ selected.next_due|date:"M d, Y" }}{% else %}—{% endif %}</div></div>
+          <div class="info-cell"><div class="info-label">Risk level</div><div class="info-value" id="dRisk">{% if selected %}<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:{% if selected.risk == 'HIGH' %}#ef4444{% elif selected.risk == 'MEDIUM' %}#f5b301{% else %}#22c55e{% endif %};margin-right:6px"></span>{{ selected.risk|title }}{% else %}—{% endif %}</div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="audit-card">
+      <div class="audit-panel-head"><strong>Audit Timeline</strong></div>
+      <div class="timeline">
+        <div class="timeline-item">
+          <span class="dot done"><i class="bi bi-check-lg"></i></span>
+          <span id="tlLast">{% if selected and selected.last_audit %}{{ selected.last_audit|date:"M d, Y" }}{% else %}—{% endif %}</span>
+          <span>Last audit completed</span>
+          <span class="small text-muted" id="tlType">{% if selected %}{{ selected.supplier.get_default_audit_type_display }}{% endif %}</span>
+        </div>
+        <div class="timeline-item">
+          <span class="dot future"><i class="bi bi-calendar2-check"></i></span>
+          <span id="tlDue">{% if selected and selected.next_due %}{{ selected.next_due|date:"M d, Y" }}{% else %}—{% endif %}</span>
+          <span>Next audit due (calculated)</span>
+          <span class="small text-muted" id="tlDays">{% if selected and selected.days is not None %}{% if selected.days < 0 %}{{ selected.days|cut:"-" }} days overdue{% else %}In {{ selected.days }} days{% endif %}{% endif %}</span>
+        </div>
+        <div class="timeline-item">
+          <span class="dot pending"><i class="bi bi-circle"></i></span>
+          <span>Upcoming</span>
+          <span>Next audit (TBD)</span>
+          <span class="small text-muted">To be scheduled</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="mini-grid">
+      <section class="audit-card">
+        <div class="audit-panel-head"><strong>Audit Program Health</strong></div>
+        <div class="health-wrap">
+          <div class="donut" id="healthDonut" style="background:conic-gradient(#13a36f 0 {{ health_pct|default:0 }}%, #f59e0b {{ health_pct|default:0 }}% {% widthratio due_30 under_program 100 as due_pct %}{% widthratio overdue under_program 100 as od_pct %}{{ health_pct|add:due_pct|default:health_pct }}%, #ef4444 {{ health_pct|add:due_pct|default:health_pct }}% 100%)">
+            <div class="donut-center">
+              <strong>{% if under_program %}{{ health_pct }}{% else %}0{% endif %}%</strong>
+              <span>On Schedule</span>
+            </div>
+          </div>
+          <div class="health-legend">
+            <div class="health-row"><span style="color:#13a36f">● Scheduled</span><strong>{{ on_schedule }}</strong></div>
+            <div class="health-row"><span style="color:#f59e0b">● Due Soon (≤30 days)</span><strong>{{ due_30 }}</strong></div>
+            <div class="health-row"><span style="color:#ef4444">● Overdue</span><strong>{{ overdue }}</strong></div>
+            <div class="health-row"><span>Total under program</span><strong>{{ under_program }}</strong></div>
+          </div>
+        </div>
+      </section>
+      <section class="audit-card">
+        <div class="audit-panel-head"><strong><i class="bi bi-exclamation-triangle text-danger me-2"></i>Attention Required</strong></div>
+        <div class="attention">
+          <div class="small text-muted mb-2">{{ overdue }} overdue audit{{ overdue|pluralize }} require attention</div>
+          {% for r in rows %}
+            {% if r.status == 'Overdue' %}
+            <div class="attention-item">
+              <strong>{{ r.supplier.name|truncatechars:24 }}</strong>
+              <span class="text-danger">{% if r.days is not None %}{{ r.days|cut:"-" }} days overdue{% endif %}</span>
+            </div>
+            {% endif %}
+          {% endfor %}
+          <a href="?status=Overdue" class="btn btn-sm btn-outline-danger w-100 mt-3">
+            View overdue audits <i class="bi bi-arrow-right ms-1"></i>
+          </a>
+        </div>
+      </section>
+    </div>
+
+    </aside>
+</div>
+
+<div class="modal fade" id="scheduleAuditModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content" style="border-radius:16px;overflow:hidden">
+      <div class="modal-header" style="background:#0f172a;color:#22d3ee;border:0">
+        <div>
+          <h5 class="modal-title fw-bold" style="color:#22d3ee">Schedule Quality Audit</h5>
+          <div class="small text-white-50">Assign lead auditor, scope, method, and target date</div>
+        </div>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" id="scheduleAuditCloseX"></button>
+      </div>
+      <form method="post" action="{% url 'audit_management' %}">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="schedule_audit">
+        <div class="modal-body" style="background:#0f172a;color:#e2e8f0">
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Select Supplier *</label>
+            <select name="supplier_id" class="form-select" required style="background:#1e293b;border-color:#334155;color:#e2e8f0">
+              <option value="">— Choose supplier —</option>
+              {% for r in rows %}
+              <option value="{{ r.supplier.pk }}" {% if selected and selected.supplier.pk == r.supplier.pk %}selected{% endif %}>{{ r.supplier.asl_number }} – {{ r.supplier.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Audit Method *</label>
+              <select name="audit_method" class="form-select" required style="background:#1e293b;border-color:#334155;color:#e2e8f0">
+                <option value="ONSITE">On-Site Facility Audit</option>
+                <option value="DESKTOP">Desktop / Remote Audit</option>
+                <option value="SURVEILLANCE">4-Month Surveillance</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Scheduled Target Date *</label>
+              <input type="date" name="target_date" class="form-control" required style="background:#1e293b;border-color:#334155;color:#e2e8f0">
+            </div>
+          </div>
+          <div class="mb-3 mt-3">
+            <label class="form-label small fw-semibold">Assigned Lead Auditor *</label>
+            <input type="text" name="lead_auditor" class="form-control" required value="{{ request.user.get_full_name|default:request.user.username }}" style="background:#1e293b;border-color:#334155;color:#e2e8f0">
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold">Audit Scope Description *</label>
+            <textarea name="scope_desc" class="form-control" rows="2" required style="background:#1e293b;border-color:#334155;color:#e2e8f0">Full 2-Year Routine Quality Audit &amp; System Verification</textarea>
+          </div>
+        </div>
+        <div class="modal-footer" style="background:#0f172a;border:0">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" id="scheduleAuditCancel">Cancel</button>
+          <button type="submit" class="btn btn-glow-cyan">Schedule Audit</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.querySelectorAll('.auto-submit').forEach(el => el.addEventListener('change', () => el.form.submit()));
+const overrideBtn = document.getElementById('overrideOpen');
+overrideBtn?.addEventListener('click', () => {
+  const f = document.getElementById('overrideForm');
+  f.style.display = f.style.display === 'none' ? 'block' : 'none';
+});
+document.querySelectorAll('.audit-row').forEach(row => {
+  row.addEventListener('click', () => {
+    document.querySelectorAll('.audit-row').forEach(r => r.classList.remove('is-selected'));
+    row.classList.add('is-selected');
+    const set = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val || '—'; };
+    set('dName', row.dataset.name);
+    set('dAsl', row.dataset.asl);
+    set('dLoc', (row.dataset.loc || '') + ' supplier');
+    set('dType', row.dataset.type);
+    set('dFreq', 'Every ' + row.dataset.freq + ' months');
+    set('dLast', row.dataset.last);
+    set('dDue', row.dataset.dueDisplay);
+    set('dProgram', row.dataset.status);
+    set('dDays', row.dataset.days ? row.dataset.days + ' days' : '—');
+    set('tlLast', row.dataset.last);
+    set('tlType', row.dataset.type);
+    set('tlDue', row.dataset.dueDisplay);
+    const days = row.dataset.days ? Number(row.dataset.days) : null;
+    set('tlDays', days === null ? '' : (days < 0 ? Math.abs(days) + ' days overdue' : 'In ' + days + ' days'));
+    const st = row.dataset.status;
+    const badge = st === 'Overdue' ? 'badge-suspended' : (st === 'Due Soon' ? 'badge-enhanced' : 'badge-active');
+    document.getElementById('dStatus').innerHTML = '<span class="badge-status ' + badge + '">' + st + '</span>';
+    const risk = row.dataset.risk || 'MEDIUM';
+    const riskColor = risk === 'HIGH' ? '#ef4444' : (risk === 'LOW' ? '#22c55e' : '#f5b301');
+    document.getElementById('dRisk').innerHTML = '<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:' + riskColor + ';margin-right:6px"></span>' + risk.charAt(0) + risk.slice(1).toLowerCase();
+    const dueEl = document.getElementById('dDue');
+    if (dueEl) dueEl.className = 'info-value ' + (st === 'Overdue' ? 'text-danger' : '');
+    document.getElementById('overrideSid').value = row.dataset.id;
+    if (row.dataset.due) document.getElementById('overrideDue').value = row.dataset.due;
+    document.getElementById('overrideForm').style.display = 'none';
+    const profile = row.dataset.profile;
+    if (profile) {
+      document.getElementById('btnProfile').href = profile;
+      document.getElementById('btnHistory').href = '{% url "assessment_list" %}?q=' + encodeURIComponent(row.dataset.asl || '');
+    }
+  });
+});
+</script>
+
+<script>
+(function(){
+  const btn = document.getElementById('scheduleAuditBtn');
+  const modalEl = document.getElementById('scheduleAuditModal');
+  if(!btn || !modalEl) return;
+  function openModal(){
+    if (window.bootstrap && bootstrap.Modal) {
+      bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    } else {
+      modalEl.classList.add('show');
+      modalEl.style.display = 'block';
+      modalEl.removeAttribute('aria-hidden');
+      document.body.classList.add('modal-open');
+      let bd = document.querySelector('.modal-backdrop');
+      if(!bd){ bd = document.createElement('div'); bd.className='modal-backdrop fade show'; document.body.appendChild(bd); }
+    }
+  }
+  function closeModal(){
+    if (window.bootstrap && bootstrap.Modal) {
+      bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+    } else {
+      modalEl.classList.remove('show');
+      modalEl.style.display = 'none';
+      document.body.classList.remove('modal-open');
+      document.querySelectorAll('.modal-backdrop').forEach(b=>b.remove());
+    }
+  }
+  btn.addEventListener('click', function(e){ e.preventDefault(); openModal(); });
+  document.getElementById('scheduleAuditCancel')?.addEventListener('click', closeModal);
+  document.getElementById('scheduleAuditCloseX')?.addEventListener('click', closeModal);
+})();
+</script>
+
+{% endblock %}

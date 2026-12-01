@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+{% block title %}{{ supplier.asl_number }} – {{ supplier.name }}{% endblock %}
+{% block page_header %}
+<h1><i class="bi bi-building text-primary"></i> {{ supplier.asl_number }} – {{ supplier.name }}</h1>
+<div class="sub">Supplier profile · performance history · compliance documents</div>
+{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-end gap-2 mb-3 flex-wrap">
+  <a href="/suppliers/{{ supplier.pk }}/scorecard/" class="btn btn-glow-cyan btn-sm" target="_blank" title="Open UUDS-QA-Audit-15 Scorecard">
+    <i class="bi bi-file-earmark-pdf me-1"></i> Scorecard PDF
+  </a>
+  <a href="{% url 'supplier_edit' supplier.pk %}" class="btn btn-glow-amber btn-sm" title="Change ASL / profile">
+    <i class="bi bi-sliders me-1"></i> Change ASL Status
+  </a>
+  <a href="{% url 'audit_management' %}?id={{ supplier.pk }}" class="btn btn-primary btn-sm" title="Schedule audit or surveillance">
+    <i class="bi bi-calendar-plus me-1"></i> Schedule Audit / Surveillance
+  </a>
+</div>
+
+<style>
+.profile-hero{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:1.25rem 1.4rem;margin-bottom:1rem;box-shadow:0 4px 16px rgba(15,23,42,.05)}
+.profile-hero-top{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-bottom:1rem}
+.profile-hero-name{font-size:1.25rem;font-weight:800;color:#0f172a;margin:0}
+.profile-meta{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.4rem}
+.profile-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:.85rem 1.25rem}
+.pg-label{font-size:.7rem;color:#64748b;text-transform:uppercase;letter-spacing:.03em;font-weight:600}
+.pg-value{font-size:.9rem;font-weight:650;color:#1e293b;margin-top:.15rem}
+.kpi-mini{display:flex;align-items:center;gap:1rem}
+.kpi-mini-score{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:1.1rem;border:3px solid}
+.doc-row{display:flex;align-items:center;justify-content:space-between;padding:.55rem .75rem;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:.4rem;font-size:.85rem}
+.drop-zone-sm{border:2px dashed #cbd5e1;border-radius:10px;padding:1rem;text-align:center;background:#f8fafc;cursor:pointer}
+.drop-zone-sm:hover{border-color:#0a4d8c;background:#f0f7ff}
+.check-grid{display:grid;grid-template-columns:1fr 1fr;gap:.45rem}
+.check-item{display:flex;align-items:center;gap:.4rem;font-size:.8rem}
+@media(max-width:992px){.profile-grid{grid-template-columns:repeat(2,1fr)}.check-grid{grid-template-columns:1fr}}
+</style>
+
+<div class="d-flex gap-2 mb-3 flex-wrap">
+  <a href="{% url 'supplier_list' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i> Back to ASL</a>
+  <a href="{% url 'supplier_edit' supplier.pk %}" class="btn btn-outline-primary btn-sm"><i class="bi bi-pencil me-1"></i> Edit</a>
+  <a href="{% url 'assessment_create' %}?supplier={{ supplier.pk }}" class="btn btn-primary btn-sm"><i class="bi bi-clipboard-plus me-1"></i> New Assessment</a>
+  <a href="{% url 'audit_management' %}?id={{ supplier.pk }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-clipboard2-check me-1"></i> Audits</a>
+</div>
+
+<div class="profile-hero">
+  <div class="profile-hero-top">
+    <div>
+      <h2 class="profile-hero-name">{{ supplier.name }}</h2>
+      <div class="profile-meta">
+        <span class="badge bg-primary">{{ supplier.asl_number }}</span>
+        {% if supplier.location == 'LOCAL' %}<span class="badge-status badge-local">Local</span>{% else %}<span class="badge-status badge-foreign">Foreign</span>{% endif %}
+        {% if supplier.status == 'ACTIVE' %}<span class="badge-status badge-active">Active</span>
+        {% elif supplier.status == 'ENHANCED' %}<span class="badge-status badge-enhanced">Enhanced</span>
+        {% else %}<span class="badge-status badge-suspended">{{ supplier.get_status_display }}</span>{% endif %}
+        <span class="badge bg-light text-dark border">{{ supplier.criticality_level }} risk</span>
+      </div>
+    </div>
+    {% if latest and latest.overall_kpi %}
+    <div class="kpi-mini">
+      <div class="kpi-mini-score {% if latest.performance_band == 'SATISFACTORY' %}score-good{% elif latest.performance_band == 'CRITICAL' %}score-critical{% else %}score-warning{% endif %}"
+           style="border-color:{% if latest.performance_band == 'SATISFACTORY' %}#0bb27a{% elif latest.performance_band == 'CRITICAL' %}#ef4444{% else %}#f59e0b{% endif %};color:{% if latest.performance_band == 'SATISFACTORY' %}#00845b{% elif latest.performance_band == 'CRITICAL' %}#dc2626{% else %}#d97706{% endif %}">
+        {{ latest.overall_kpi }}
+      </div>
+      <div>
+        <div class="small text-muted">Latest KPI</div>
+        <div class="fw-bold">{{ latest.period }} {{ latest.year }}</div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+  <div class="profile-grid">
+    <div><div class="pg-label">Service / Product</div><div class="pg-value">{{ supplier.service|default:"—" }}</div></div>
+    <div><div class="pg-label">Scope</div><div class="pg-value">{{ supplier.get_scope_display }}</div></div>
+    <div><div class="pg-label">Date Added</div><div class="pg-value">{{ supplier.date_added|date:"d M Y"|default:"—" }}</div></div>
+    <div><div class="pg-label">Date Expiry</div>
+      <div class="pg-value {% if supplier.is_expired %}text-danger{% elif supplier.is_expiring_soon %}text-warning{% endif %}">
+        {{ supplier.date_expiry|date:"d M Y"|default:"—" }}
+        {% if supplier.days_to_expiry is not None %}<span class="small text-muted">({{ supplier.days_to_expiry }}d)</span>{% endif %}
+      </div>
+    </div>
+    <div><div class="pg-label">Audit Type</div><div class="pg-value">{{ supplier.get_default_audit_type_display }}</div></div>
+    <div><div class="pg-label">Contact Person</div><div class="pg-value">{{ supplier.contact_person|default:"—" }}</div></div>
+    <div><div class="pg-label">Phone</div><div class="pg-value">{{ supplier.contact_number|default:"—" }}</div></div>
+    <div><div class="pg-label">Email</div><div class="pg-value">{{ supplier.email|default:"—" }}</div></div>
+    <div style="grid-column:1/-1"><div class="pg-label">Address</div><div class="pg-value">{{ supplier.address|default:"—" }}</div></div>
+    {% if supplier.notes %}<div style="grid-column:1/-1"><div class="pg-label">Notes</div><div class="pg-value">{{ supplier.notes }}</div></div>{% endif %}
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card-premium mb-3">
+      <div class="card-header">
+        <span><i class="bi bi-bar-chart me-2 text-primary"></i> Assessment history</span>
+        <a href="{% url 'assessment_list' %}?q={{ supplier.asl_number }}" class="btn btn-sm btn-outline-primary">View all</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-premium mb-0">
+          <thead><tr><th>Period</th><th>KPI</th><th>Band</th><th>Date</th></tr></thead>
+          <tbody>
+            {% for a in assessments %}
+            <tr style="cursor:pointer" onclick="location.href='{% url 'assessment_detail' a.pk %}'">
+              <td>{{ a.period }} {{ a.year }}</td>
+              <td>{% if a.overall_kpi %}<span class="kpi-circle {% if a.performance_band == 'SATISFACTORY' %}good{% elif a.performance_band == 'UNSATISFACTORY' %}warn{% else %}bad{% endif %}">{{ a.overall_kpi }}</span>{% else %}—{% endif %}</td>
+              <td>
+                {% if a.performance_band == 'SATISFACTORY' %}<span class="badge-kpi badge-satisfactory">Satisfactory</span>
+                {% elif a.performance_band == 'UNSATISFACTORY' %}<span class="badge-kpi badge-unsatisfactory">Enhanced</span>
+                {% elif a.performance_band == 'CRITICAL' %}<span class="badge-kpi badge-critical">Critical</span>
+                {% else %}<span class="badge-kpi badge-nodata">No Data</span>{% endif %}
+              </td>
+              <td class="small">{{ a.evaluation_date|date:"d M Y" }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" class="text-center text-muted py-4">No assessments yet. <a href="{% url 'assessment_create' %}?supplier={{ supplier.pk }}">Create one</a></td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card-premium mb-3">
+      <div class="card-header"><i class="bi bi-file-earmark-check me-2 text-primary"></i><span>Compliance &amp; Documents</span></div>
+      <div class="p-3">
+        <div class="small text-muted text-uppercase fw-semibold mb-2">Approval certificates</div>
+        <form method="post" enctype="multipart/form-data" class="mb-2">
+          {% csrf_token %}
+          <div class="drop-zone-sm mb-2">
+            <i class="bi bi-cloud-arrow-up text-muted"></i>
+            <div class="small text-muted">Upload PDF / images</div>
+            <input type="file" name="documents" class="form-control form-control-sm mt-2" multiple accept=".pdf,.png,.jpg,.jpeg">
+          </div>
+          <select name="doc_type" class="form-select form-select-sm mb-2">
+            {% for val,label in doc_type_choices %}<option value="{{ val }}">{{ label }}</option>{% endfor %}
+          </select>
+          <button type="submit" class="btn btn-sm btn-primary w-100">Upload</button>
+        </form>
+        {% for d in documents %}
+        <div class="doc-row">
+          <div>
+            <i class="bi bi-file-earmark-pdf text-danger me-1"></i>
+            <strong>{{ d.original_name|default:d.file.name|truncatechars:28 }}</strong>
+            <div class="small text-muted">{{ d.get_doc_type_display }} · {{ d.size_display }}</div>
+          </div>
+          <div class="d-flex gap-1">
+            <a href="{{ d.file.url }}" target="_blank" class="btn btn-sm btn-outline-secondary py-0 px-1"><i class="bi bi-box-arrow-up-right"></i></a>
+            <form method="post" class="d-inline">{% csrf_token %}
+              <button type="submit" name="delete_document" value="{{ d.pk }}" class="btn btn-sm btn-outline-danger py-0 px-1" onclick="return confirm('Remove?')"><i class="bi bi-trash"></i></button>
+            </form>
+          </div>
+        </div>
+        {% empty %}
+        <div class="small text-muted mb-2">No documents uploaded yet.</div>
+        {% endfor %}
+
+        <div class="small text-muted text-uppercase fw-semibold mb-2 mt-3">Capability lists</div>
+        {% for c in capabilities %}
+        <div class="doc-row">
+          <span class="small">{{ c.line_text }}</span>
+          <form method="post">{% csrf_token %}
+            <button type="submit" name="delete_capability" value="{{ c.pk }}" class="btn btn-sm btn-outline-danger py-0 px-1" onclick="return confirm('Remove?')"><i class="bi bi-trash"></i></button>
+          </form>
+        </div>
+        {% empty %}
+        <div class="small text-muted mb-1">No capability lines yet.</div>
+        {% endfor %}
+        <form method="post" class="mt-1">
+          {% csrf_token %}
+          <div class="input-group input-group-sm">
+            <input type="text" name="add_capability" class="form-control" placeholder="P/N … – Capability – Approved for …">
+            <button class="btn btn-outline-primary" type="submit">Add</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="card-premium">
+      <div class="card-header"><i class="bi bi-ui-checks me-2 text-success"></i><span>Live compliance checklist</span></div>
+      <div class="p-3">
+        {% if compliance %}
+        <div class="check-grid mb-3">
+          {% for key, label, done in compliance.items %}
+          <div class="check-item">
+            {% if done %}<i class="bi bi-check-circle-fill text-success"></i>{% else %}<i class="bi bi-x-circle-fill text-danger"></i>{% endif %}
+            <span>{{ label }}</span>
+          </div>
+          {% endfor %}
+        </div>
+        <div class="p-2 rounded text-center fw-semibold"
+             style="background:{% if compliance.score_percent >= 90 %}#ecfdf5{% elif compliance.score_percent >= 70 %}#fffbeb{% else %}#fef2f2{% endif %};
+                    color:{% if compliance.score_percent >= 90 %}#047857{% elif compliance.score_percent >= 70 %}#b45309{% else %}#b91c1c{% endif %};
+                    border:1px solid {% if compliance.score_percent >= 90 %}#a7f3d0{% elif compliance.score_percent >= 70 %}#fcd34d{% else %}#fecaca{% endif %}">
+          COMPLIANCE SCORE: {{ compliance.score_percent }}% ({{ compliance.score_badge }} Badge)
+        </div>
+        {% else %}
+        <div class="text-muted small">Compliance will appear after first save / document upload.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

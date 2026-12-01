@@ -1,0 +1,481 @@
+{% extends "base.html" %}
+{% block title %}Quality Management System{% endblock %}
+{% block topbar_theme %}theme-dashboard{% endblock %}
+{% block body_class %}{% endblock %}
+{% block page_header %}
+<h1><i class="bi bi-shield-check text-primary"></i> Quality Management System</h1>
+<div class="sub">UUDS Aero DWC · Supplier quality, surveillance &amp; compliance · GCAA</div>
+{% endblock %}
+{% block content %}
+
+<style>
+/* Dashboard: single source of truth for the fit-to-height, no-scroll layout */
+.dash-fit{
+  height:100%;
+  min-height:0;
+  padding-bottom:0;
+}
+.dash-fit .qms-dashboard{
+  display:flex;
+  flex-direction:column;
+  gap:16px;
+  height:100%;
+  min-height:0;
+}
+.dash-fit .qms-dashboard .qms-kpi-grid,
+.dash-fit .qms-dashboard .qms-chart-grid{
+  flex:0 0 auto;
+  margin-bottom:0!important;
+}
+.dash-fit .qms-dashboard .qms-lower-grid{
+  flex:1 1 auto;
+  min-height:0;
+}
+.dash-fit .qms-dashboard .qms-lower-grid .qms-card{
+  height:100%;
+}
+</style>
+
+<div class="dash-fit">
+
+<style>
+.qms-dashboard{--blue:#1267e3;--green:#0c9b69;--orange:#e58a00;--red:#e3232e;--purple:#7238ef;--cyan:#0fa7c4;font-size:14px;padding-bottom:0}
+.qms-kpi-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:14px;margin-bottom:14px}
+.qms-kpi-card{
+  background:linear-gradient(165deg,#fff 0%,#f8fafc 100%);
+  border:1px solid #e7edf4;border-radius:16px;min-height:96px;padding:14px 16px;
+  box-shadow:0 4px 10px rgba(22,39,65,.05),0 12px 28px rgba(22,39,65,.08);
+  transition:.22s ease;cursor:default;
+  display:flex;align-items:center;gap:14px;
+  border-top:3px solid var(--accent,#1267e3);
+}
+.qms-kpi-card:hover{
+  transform:translateY(-4px) rotate(-0.6deg);
+  box-shadow:0 8px 20px rgba(22,39,65,.10),0 18px 40px rgba(22,39,65,.12),0 0 28px color-mix(in srgb, var(--accent,#1267e3) 35%, transparent);
+}
+.qms-kpi-card.k-blue{--accent:#1267e3;border-top-color:#1267e3}
+.qms-kpi-card.k-green{--accent:#0c9b69;border-top-color:#0c9b69}
+.qms-kpi-card.k-orange{--accent:#e58a00;border-top-color:#e58a00}
+.qms-kpi-card.k-red{--accent:#e3232e;border-top-color:#e3232e}
+.qms-kpi-card.k-purple{--accent:#7238ef;border-top-color:#7238ef}
+.qms-kpi-card.k-cyan{--accent:#0fa7c4;border-top-color:#0fa7c4}
+.qms-kpi-icon{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;margin-bottom:0;flex-shrink:0}
+.icon-blue{background:#e3efff;color:var(--blue)}.icon-green{background:#dff8eb;color:var(--green)}.icon-orange{background:#fff0c8;color:var(--orange)}.icon-red{background:#ffe3e5;color:var(--red)}.icon-purple{background:#eee7ff;color:var(--purple)}.icon-cyan{background:#dff8fb;color:var(--cyan)}
+.qms-kpi-body{min-width:0}
+.qms-kpi-value{color:#172238;font-size:26px;line-height:1;font-weight:800}
+.qms-kpi-label{margin-top:4px;color:#56667c;font-size:12.5px;font-weight:600}
+.qms-kpi-percent{margin-top:2px;font-weight:750;font-size:12px}
+.qms-card{
+  background:linear-gradient(165deg,#fff 0%,#f8fafc 100%);
+  border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;
+  box-shadow:0 4px 10px rgba(25,43,70,.05),0 12px 28px rgba(25,43,70,.08);
+  transition:.22s ease;
+  border-top:3px solid #94a3b8;
+  display:flex;flex-direction:column;
+}
+.qms-card:nth-child(1){border-top-color:#1267e3}
+.qms-card:nth-child(2){border-top-color:#0fa7c4}
+.qms-card:nth-child(3){border-top-color:#0c9b69}
+.qms-card:hover{
+  box-shadow:0 8px 20px rgba(25,43,70,.10),0 20px 44px rgba(25,43,70,.12),0 0 26px rgba(18,103,227,.12);
+  transform:translateY(-2px) rotate(0.35deg);
+}
+.qms-lower-grid .qms-card:nth-child(1){border-top-color:#f59e0b}
+.qms-lower-grid .qms-card:nth-child(2){border-top-color:#e3232e}
+.qms-lower-grid .qms-card:nth-child(3){border-top-color:#e58a00}
+.qms-lower-grid .qms-card:nth-child(4){border-top-color:#0ea5e9}
+.qms-card-header{min-height:46px;padding:0 16px;display:flex;align-items:center;gap:10px;border-bottom:1px solid #e7ecf2;font-weight:800;color:#233147;font-size:13.5px}
+.qms-card-sub{padding:8px 16px 0;color:#64748b;font-size:12px}
+.qms-chart-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:14px}
+.qms-chart-body{height:200px;padding:10px 14px 12px;position:relative}
+.qms-chart-body canvas{width:100%!important;height:100%!important}
+.qms-lower-grid{display:grid;grid-template-columns:1fr 1fr 1.15fr 1.1fr;gap:14px;margin-bottom:0}
+.qms-lower-grid .qms-card-body,
+.location-layout,
+.attention-body,
+.quick-body,
+.procedure-body{flex:1;display:flex;flex-direction:column;min-height:0}
+.location-layout{padding:14px;flex-direction:row;align-items:center;justify-content:center;gap:20px}
+.location-chart-box{width:150px;height:150px;position:relative}
+.location-total{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
+.location-total strong{font-size:26px;color:#172238}.location-total span{font-size:12px;color:#718096;font-weight:600}
+.location-stat{margin-bottom:16px}.location-stat-head{display:flex;gap:8px;align-items:center;color:#536278;font-size:12.5px;font-weight:600}
+.location-dot{width:10px;height:10px;border-radius:50%}.location-number{font-size:20px;font-weight:800;margin-top:4px}.location-percent{font-size:12px;color:#718096}
+.attention-body{padding:14px}.attention-item{display:grid;grid-template-columns:36px 40px 1fr;align-items:center;gap:8px;margin-bottom:10px}
+.attention-icon{width:34px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:16px;background:#f8fafc}
+.attention-count{font-size:20px;font-weight:800;color:#18233a}.attention-text{color:#56657a;font-size:12.5px;font-weight:500}
+.attention-btn{width:100%;height:40px;border-radius:10px;font-size:13px;font-weight:700;margin-top:auto}
+.quick-body{padding:12px}.quick-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;flex:1}
+.quick-action{
+  min-height:68px;border:1.5px solid;border-radius:12px;
+  background:linear-gradient(165deg,#fff 0%,#f8fafc 100%);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+  font-size:12px;font-weight:700;text-decoration:none;
+  box-shadow:0 3px 10px rgba(15,23,42,.04);transition:.18s ease;
+}
+.quick-action:hover{transform:translateY(-3px);box-shadow:0 8px 22px rgba(15,23,42,.12),0 0 20px rgba(18,103,227,.12)}
+.quick-action i{font-size:20px}
+.quick-blue{border-color:#4285ff;color:#1267e3}.quick-green{border-color:#29b87c;color:#0a9b68}.quick-purple{border-color:#8c57f7;color:#7338ea}.quick-orange{border-color:#ff9c32;color:#e27b00}.quick-red{border-color:#ff5c66;color:#e52330}
+.procedure-body{padding:12px 14px;color:#4f5d70;font-size:13px;justify-content:center}.procedure-title{color:#18233a;font-weight:800;font-size:15px;margin-bottom:4px}
+.procedure-subtitle{font-size:12px;margin-bottom:12px}.procedure-label{color:#35445a;font-weight:700;font-size:12px;margin:10px 0 8px}
+.weight-row{display:grid;grid-template-columns:14px 1fr 40px;gap:8px;align-items:center;margin-bottom:7px;font-size:12.5px}
+.weight-dot{width:9px;height:9px;border-radius:50%}.weight-value{text-align:right;font-weight:700;color:#45566c}
+.procedure-divider{height:1px;background:#e5eaf0;margin:12px 0}.surveillance-note{font-size:12.5px}
+.qms-info-strip{margin-top:14px;background:linear-gradient(135deg,#edf6ff,#f0f7ff);border:1px solid #d5e9ff;border-radius:12px;padding:12px 16px;display:flex;gap:20px;align-items:center;color:#42607f;font-size:12.5px;flex-wrap:wrap;box-shadow:0 4px 14px rgba(13,110,253,.06)}
+.qms-info-strip i{color:#0d6efd;font-size:16px}
+@media(max-width:1550px){.qms-kpi-grid{grid-template-columns:repeat(3,1fr)}.qms-lower-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:1050px){.qms-chart-grid{grid-template-columns:1fr}.qms-kpi-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:720px){.qms-kpi-grid,.qms-lower-grid{grid-template-columns:1fr}}
+
+.quick-actions a, .quick-grid a, .qa-btn, .qms-quick a {
+  transform-style: preserve-3d;
+  box-shadow: 0 4px 0 #0b4f9c, 0 6px 14px rgba(15,23,42,.15) !important;
+  transition: transform .15s ease, box-shadow .15s ease !important;
+  border-width: 1.5px !important;
+}
+.quick-actions a:hover, .quick-grid a:hover, .qa-btn:hover, .qms-quick a:hover {
+  transform: translateY(-3px) !important;
+  box-shadow: 0 6px 0 #0b4f9c, 0 10px 20px rgba(15,23,42,.18), 0 0 16px rgba(14,165,233,.25) !important;
+}
+.quick-actions a:active, .quick-grid a:active { transform: translateY(1px) !important; box-shadow: 0 2px 0 #0b4f9c !important; }
+</style>
+
+<div class="qms-dashboard">
+  <div class="qms-kpi-grid">
+    <div class="qms-kpi-card k-blue">
+      <div class="qms-kpi-icon icon-blue"><i class="bi bi-buildings"></i></div>
+      <div class="qms-kpi-body"><div class="qms-kpi-value">{{ total_suppliers }}</div>
+      <div class="qms-kpi-label">Total Suppliers</div></div>
+    </div>
+    <div class="qms-kpi-card k-green">
+      <div class="qms-kpi-icon icon-green"><i class="bi bi-check-circle"></i></div>
+      <div class="qms-kpi-body"><div class="qms-kpi-value">{{ active_suppliers }}</div>
+      <div class="qms-kpi-label">Active / Approved</div>
+      <div class="qms-kpi-percent text-success">{{ active_percentage }}%</div></div>
+    </div>
+    <div class="qms-kpi-card k-orange">
+      <div class="qms-kpi-icon icon-orange"><i class="bi bi-exclamation-triangle"></i></div>
+      <div class="qms-kpi-body"><div class="qms-kpi-value">{{ enhanced_suppliers }}</div>
+      <div class="qms-kpi-label">Enhanced Surveillance</div>
+      <div class="qms-kpi-percent" style="color:#e58a00">{{ enhanced_percentage }}%</div></div>
+    </div>
+    <div class="qms-kpi-card k-red">
+      <div class="qms-kpi-icon icon-red"><i class="bi bi-slash-circle"></i></div>
+      <div class="qms-kpi-body"><div class="qms-kpi-value">{{ suspended_suppliers }}</div>
+      <div class="qms-kpi-label">Suspended / Withdrawn</div>
+      <div class="qms-kpi-percent text-danger">{{ suspended_percentage }}%</div></div>
+    </div>
+    <div class="qms-kpi-card k-purple">
+      <div class="qms-kpi-icon icon-purple"><i class="bi bi-calendar-event"></i></div>
+      <div class="qms-kpi-body"><div class="qms-kpi-value">{{ expiring_60 }}</div>
+      <div class="qms-kpi-label">Expiring ≤ 60 days</div>
+      <div class="qms-kpi-percent" style="color:#7137eb">{{ expiring_percentage }}%</div></div>
+    </div>
+    <div class="qms-kpi-card k-cyan">
+      <div class="qms-kpi-icon icon-cyan"><i class="bi bi-hourglass-split"></i></div>
+      <div class="qms-kpi-body"><div class="qms-kpi-value">{{ not_assessed }}</div>
+      <div class="qms-kpi-label">Not Assessed (2026)</div>
+      <div class="qms-kpi-percent" style="color:#07956b">{{ not_assessed_percentage }}%</div></div>
+    </div>
+  </div>
+
+  <div class="qms-chart-grid">
+    <div class="qms-card">
+      <div class="qms-card-header"><i class="bi bi-pie-chart text-primary"></i> Surveillance assessment distribution</div>
+      <div class="qms-card-sub">Performance bands — assessed and unassessed suppliers.</div>
+      <div class="qms-chart-body"><canvas id="assessmentChart"></canvas></div>
+    </div>
+    <div class="qms-card">
+      <div class="qms-card-header"><i class="bi bi-diagram-3 text-info"></i> Supplier audit strategy mix — Target vs Actual</div>
+      <div class="qms-card-sub">Target vs actual by method (baseline population = 48).</div>
+      <div class="qms-chart-body"><canvas id="auditStrategyChart"></canvas></div>
+    </div>
+    <div class="qms-card">
+      <div class="qms-card-header"><i class="bi bi-layers text-success"></i> Supplier status mix</div>
+      <div class="qms-card-sub">Current ASL approval status distribution.</div>
+      <div class="qms-chart-body"><canvas id="statusChart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="qms-lower-grid">
+    <div class="qms-card">
+      <div class="qms-card-header"><i class="bi bi-geo-alt" style="color:#ff9500"></i> Local vs Foreign</div>
+      <div class="location-layout">
+        <div class="location-chart-box">
+          <canvas id="locationChart"></canvas>
+          <div class="location-total"><strong>{{ total_suppliers }}</strong><span>Total</span></div>
+        </div>
+        <div>
+          <div class="location-stat">
+            <div class="location-stat-head"><span class="location-dot" style="background:#2468df"></span> Local</div>
+            <div class="location-number">{{ local_suppliers }}</div>
+            <div class="location-percent">{{ local_percentage }}%</div>
+          </div>
+          <div class="location-stat">
+            <div class="location-stat-head"><span class="location-dot" style="background:#7533e9"></span> Foreign</div>
+            <div class="location-number">{{ foreign_suppliers }}</div>
+            <div class="location-percent">{{ foreign_percentage }}%</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="qms-card">
+      <div class="qms-card-header"><i class="bi bi-exclamation-triangle" style="color:#ff8a00"></i> Attention Required</div>
+      <div class="attention-body">
+        <div class="attention-item">
+          <div class="attention-icon" style="color:#7438ef"><i class="bi bi-person"></i></div>
+          <div class="attention-count">{{ not_assessed }}</div>
+          <div class="attention-text">Suppliers not assessed (2026)</div>
+        </div>
+        <div class="attention-item">
+          <div class="attention-icon" style="color:#f28b00"><i class="bi bi-exclamation-triangle"></i></div>
+          <div class="attention-count">{{ enhanced_suppliers }}</div>
+          <div class="attention-text">Under enhanced surveillance</div>
+        </div>
+        <div class="attention-item">
+          <div class="attention-icon" style="color:#e3232e"><i class="bi bi-slash-circle"></i></div>
+          <div class="attention-count">{{ suspended_suppliers }}</div>
+          <div class="attention-text">Suspended / withdrawn</div>
+        </div>
+        <div class="attention-item">
+          <div class="attention-icon" style="color:#0ca1c3"><i class="bi bi-hourglass-split"></i></div>
+          <div class="attention-count">{{ expiring_60 }}</div>
+          <div class="attention-text">Expiring within 60 days</div>
+        </div>
+        <a href="{% url 'notifications' %}" class="btn btn-outline-primary attention-btn">
+          View all exceptions <i class="bi bi-arrow-right ms-1"></i>
+        </a>
+      </div>
+    </div>
+
+    <div class="qms-card">
+      <div class="qms-card-header"><i class="bi bi-lightning-charge" style="color:#ffb000"></i> Quick Actions</div>
+      <div class="quick-body">
+        <div class="quick-grid">
+          <a href="{% url 'supplier_create' %}" class="quick-action quick-blue"><i class="bi bi-plus-square"></i> + Add Supplier</a>
+          <a href="{% url 'assessment_create' %}" class="quick-action quick-green"><i class="bi bi-graph-up-arrow"></i> New KPI Assessment</a>
+          <a href="{% url 'generate_kpi_form' %}?year=2026" class="quick-action quick-purple"><i class="bi bi-file-earmark-text"></i> KPI Collection Form</a>
+          <a href="{% url 'assessment_list' %}?band=Not Assessed&year=2026" class="quick-action quick-orange"><i class="bi bi-people"></i> View Not Assessed</a>
+          <a href="{% url 'notifications' %}" class="quick-action quick-red"><i class="bi bi-bell"></i> Alerts</a>
+          <a href="{% url 'audit_management' %}" class="quick-action quick-blue"><i class="bi bi-shield-check"></i> Audit Management</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="qms-card">
+      <div class="qms-card-header"><i class="bi bi-radar" style="color:#0ea5e9"></i> Procedure · KPI Weight Radar</div>
+      <div class="procedure-body" style="padding:8px 12px 4px">
+        <div style="height:200px;position:relative">
+          <canvas id="kpiWeightRadar"></canvas>
+        </div>
+        <div style="text-align:center;font-size:12px;font-weight:700;color:#0ea5e9;margin-top:4px" id="avgKpiLabel">
+          Current overall KPI avg: {% if average_kpi %}{{ average_kpi }} / 5.00{% else %}N/A{% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</div><!-- /dash-fit -->
+{% endblock %}
+
+{% block extra_js %}
+<script>
+Chart.defaults.font.family = "Inter, system-ui, sans-serif";
+Chart.defaults.color = "#58677b";
+const valueLabelPlugin = {
+  id: 'valueLabelPlugin',
+  afterDatasetsDraw(chart) {
+    const ctx = chart.ctx;
+    ctx.save();
+    ctx.font = "700 12px sans-serif";
+    ctx.fillStyle = "#26354a";
+    chart.data.datasets.forEach((dataset, di) => {
+      const meta = chart.getDatasetMeta(di);
+      meta.data.forEach((el, i) => {
+        const value = dataset.data[i];
+        if (chart.config.type !== 'bar') return;
+        if (chart.options.indexAxis === 'y') {
+          ctx.textAlign = "left"; ctx.textBaseline = "middle";
+          ctx.fillText(value, el.x + 7, el.y);
+        } else {
+          ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+          ctx.fillText(value, el.x, el.y - 7);
+        }
+      });
+    });
+    ctx.restore();
+  }
+};
+
+new Chart(document.getElementById("assessmentChart"), {
+  type: "bar", plugins: [valueLabelPlugin],
+  data: {
+    labels: ["Satisfactory", "Enhanced", "Critical", "Not Assessed"],
+    datasets: [{
+      data: [{{ satisfactory_count }}, {{ chart_enhanced }}, {{ critical_count }}, {{ not_assessed }}],
+      backgroundColor: ["#0b9969", "#df8100", "#e3232e", "#655be9"],
+      borderRadius: 7, maxBarThickness: 64
+    }]
+  },
+  options: {
+    maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { grid: { display: false }, ticks: { font: { size: 12 } } },
+      y: { beginAtZero: true, ticks: { stepSize: 5, font: { size: 12 } }, grid: { color: "#edf0f4" } }
+    }
+  }
+});
+
+new Chart(document.getElementById("auditStrategyChart"), {
+  type: "bar",
+  data: {
+    labels: ["On-site", "Desktop", "Ref Note"],
+    datasets: [
+      {
+        label: "Target",
+        data: [18, 24, 6],
+        backgroundColor: "rgba(148,163,184,0.35)",
+        borderColor: "rgba(100,116,139,0.7)",
+        borderWidth: 1,
+        borderRadius: 6,
+        barPercentage: 0.7,
+        categoryPercentage: 0.65
+      },
+      {
+        label: "Actual",
+        data: [0, 48, 0],
+        backgroundColor: ["#22c55e", "#8b5cf6", "#06b6d4"],
+        borderRadius: 6,
+        barPercentage: 0.7,
+        categoryPercentage: 0.65
+      }
+    ]
+  },
+  options: {
+    indexAxis: "y",
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { position: "top", labels: { boxWidth: 12, font: { size: 11 } } },
+      tooltip: { mode: "index", intersect: false }
+    },
+    scales: {
+      x: { beginAtZero: true, max: 50, grid: { color: "rgba(148,163,184,0.2)" }, ticks: { font: { size: 10 } } },
+      y: { grid: { display: false }, ticks: { font: { size: 11, weight: "600" } } }
+    }
+  }
+});
+
+new Chart(document.getElementById("statusChart"), {
+  type: "bar", plugins: [valueLabelPlugin],
+  data: {
+    labels: ["Active", "Enhanced", "Suspended", "Other"],
+    datasets: [{
+      data: [{{ active_suppliers }}, {{ enhanced_suppliers }}, {{ suspended_suppliers }}, {{ other_suppliers }}],
+      backgroundColor: ["#139b4f", "#db8100", "#e12832", "#768395"],
+      borderRadius: 5, barThickness: 25
+    }]
+  },
+  options: {
+    indexAxis: "y", maintainAspectRatio: false,
+    layout: { padding: { right: 25 } },
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { beginAtZero: true, ticks: { stepSize: 5, font: { size: 11 } }, grid: { color: "#edf1f5" } },
+      y: { grid: { display: false }, ticks: { font: { size: 12 } } }
+    }
+  }
+});
+
+new Chart(document.getElementById("locationChart"), {
+  type: "doughnut",
+  data: {
+    labels: ["Local", "Foreign"],
+    datasets: [{
+      data: [{{ local_suppliers }}, {{ foreign_suppliers }}],
+      backgroundColor: ["#2768df", "#7436e8"],
+      borderWidth: 0, hoverOffset: 3
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false, cutout: "67%",
+    plugins: { legend: { display: false } }
+  }
+});
+
+new Chart(document.getElementById("kpiWeightRadar"), {
+  type: "radar",
+  data: {
+    labels: ["Compliance 30%", "Rejection 30%", "Delivery 20%", "Response 10%", "Dependency 10%"],
+    datasets: [{
+      label: "KPI Weight %",
+      data: [30, 30, 20, 10, 10],
+      backgroundColor: "rgba(14,165,233,0.22)",
+      borderColor: "#0ea5e9",
+      pointBackgroundColor: ["#08a46e","#e32c38","#f09714","#6d3be7","#12a5ca"],
+      pointBorderColor: "#fff",
+      pointRadius: 5,
+      borderWidth: 2
+    }]
+  },
+  options: {
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        callbacks: {
+          label: (ctx) => ctx.label + ": " + ctx.raw + "%"
+        }
+      }
+    },
+    scales: {
+      r: {
+        min: 0, max: 35,
+        ticks: { display: false },
+        grid: { color: "rgba(100,116,139,0.2)" },
+        angleLines: { color: "rgba(100,116,139,0.18)" },
+        pointLabels: { font: { size: 10, weight: "600" }, color: "#475569" }
+      }
+    }
+  }
+});
+
+(function refreshDataAsOf(){
+  const el = document.getElementById("liveDataAsOf");
+  if (!el) return;
+  function tick(){
+    const now = new Date();
+    const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+    const d = String(now.getDate()).padStart(2,"0");
+    const m = months[now.getMonth()];
+    const y = now.getFullYear();
+    const hh = String(now.getHours()).padStart(2,"0");
+    const mm = String(now.getMinutes()).padStart(2,"0");
+    el.textContent = d + " " + m + " " + y + " " + hh + ":" + mm;
+  }
+  tick();
+  setInterval(tick, 30000);
+})();
+(function fitDashboardHeight(){
+  const el = document.querySelector(".dash-fit");
+  if (!el) return;
+  function resize(){
+    el.style.height = "auto";
+    const top = el.getBoundingClientRect().top;
+    const footer = document.querySelector("footer, .app-footer, .page-footer, .footer");
+    const footerH = footer ? footer.getBoundingClientRect().height : 0;
+    const gapBelow = 16;
+    const available = window.innerHeight - top - footerH - gapBelow;
+    el.style.height = Math.max(available, 560) + "px";
+    if (window.Chart && Chart.instances) {
+      Object.values(Chart.instances).forEach(c => c.resize());
+    }
+  }
+  resize();
+  window.addEventListener("resize", resize);
+  window.addEventListener("load", resize);
+})();
+
+</script>
+{% endblock %}

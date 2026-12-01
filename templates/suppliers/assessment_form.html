@@ -1,0 +1,328 @@
+{% extends "base.html" %}
+{% block title %}New Performance Assessment{% endblock %}
+{% block body_class %}{% endblock %}
+{% block page_header %}
+<h1><i class="bi bi-clipboard-plus text-primary"></i> New Performance Assessment</h1>
+<div class="sub">UUDS-QP-05 Rev 9 · Quarterly supplier surveillance scoring</div>
+{% endblock %}
+{% block extra_css %}
+<style>
+  .assess-wrap { max-width: 100%; }
+  .card-3d {
+    background: linear-gradient(165deg, #ffffff 0%, #f8fafc 100%);
+    border-radius: 16px;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 4px 12px rgba(15,23,42,.05), 0 12px 28px rgba(15,23,42,.07);
+  }
+  .card-3d .card-header {
+    background: transparent;
+    border-bottom: 1px solid #eef2f7;
+    font-weight: 700;
+  }
+  .live-panel {
+    background: linear-gradient(165deg, #ffffff 0%, #f8fafc 100%);
+    border-radius: 16px; border: 1px solid #e2e8f0;
+    padding: 1.35rem 1.4rem;
+    box-shadow: 0 4px 12px rgba(15,23,42,.05), 0 12px 28px rgba(15,23,42,.07);
+    height: 100%; display: flex; flex-direction: column;
+  }
+  .live-panel h3 { font-size: 0.95rem; font-weight: 700; margin: 0 0 0.15rem; }
+  .live-panel .hint { font-size: 0.75rem; color: #94a3b8; margin-bottom: 0.85rem; }
+  .kpi-scores-card { height: 100%; display: flex; flex-direction: column; }
+  .kpi-scores-card .card-body-flex { flex: 1; display: flex; flex-direction: column; }
+  .score-help {
+    font-size: 0.8rem; color: #64748b; margin: 0 0 1rem;
+    padding: 0.65rem 0.85rem; background: #f0f7ff; border-radius: 10px; border: 1px solid #cfe2ff;
+  }
+
+  /* Thicker doughnut */
+  .gauge-wrap {
+    position: relative; width: 190px; height: 190px; margin: 0 auto 0.9rem;
+  }
+  .gauge-wrap svg { width: 190px; height: 190px; transform: rotate(-90deg); }
+  .gauge-center {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center; pointer-events: none;
+  }
+  .gauge-center .score { font-size: 2.25rem; font-weight: 800; color: #0f172a; line-height: 1; }
+  .gauge-center .sub { font-size: 0.7rem; color: #94a3b8; font-weight: 600; letter-spacing: 0.5px; margin-top: 0.25rem; }
+
+  .band-pill {
+    padding: 0.35rem 1rem; border-radius: 50px;
+    font-size: 0.8rem; font-weight: 700; margin: 0 auto 1rem; display: block; width: fit-content;
+  }
+  .band-sat { background: #d1fae5; color: #047857; }
+  .band-enh { background: #fef3c7; color: #b45309; }
+  .band-crit { background: #fee2e2; color: #b91c1c; }
+  .band-na { background: #f1f5f9; color: #64748b; }
+
+  .contrib-table { width: 100%; font-size: 0.78rem; margin-bottom: 0.5rem; }
+  .contrib-table th { color: #94a3b8; font-weight: 600; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.4px; padding: 0.35rem 0; border-bottom: 1px solid #f1f5f9; }
+  .contrib-table td { padding: 0.4rem 0; border-bottom: 1px solid #f8fafc; }
+  .contrib-table tr.total td { font-weight: 800; border-top: 2px solid #e2e8f0; border-bottom: none; padding-top: 0.55rem; }
+
+  .action-btns {
+    display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: auto; padding-top: 1rem;
+  }
+  .action-btns .btn-draft,
+  .action-btns .btn-submit-rev,
+  .action-btns .btn-approve {
+    flex: 1; min-width: 110px; border-radius: 10px; padding: 0.7rem 0.75rem; font-weight: 600; font-size: 0.88rem;
+  }
+  .btn-draft { background: #fff; border: 1.5px solid #e2e8f0; color: #334155; }
+  .btn-submit-rev { background: #7c3aed; border: none; color: #fff; }
+  .btn-approve { background: #059669; border: none; color: #fff; font-weight: 700; }
+  .btn-draft:hover { background: #f8fafc; }
+  .btn-submit-rev:hover { background: #6d28d9; color: #fff; }
+  .btn-approve:hover { background: #047857; color: #fff; }
+
+  .equal-row { align-items: stretch; }
+  .equal-row > [class*="col-"] { display: flex; }
+  .equal-row > [class*="col-"] > * { flex: 1; width: 100%; }
+
+  .history-table { font-size: 0.85rem; }
+  .score-row { background: #fff; border: 1px solid #e2e8f0; margin-bottom: 0.45rem; border-radius: 10px; }
+  .approve-note { font-size: 0.72rem; color: #64748b; margin-top: 0.5rem; text-align: center; }
+  .supplier-period-row .form-label { font-size: 0.78rem; margin-bottom: 0.25rem; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="assess-wrap animate-in">
+  <form method="post" id="assessmentForm">
+    {% csrf_token %}
+    <input type="hidden" name="workflow_status" id="id_workflow_status" value="DRAFT">
+
+    <div class="card-premium card-3d mb-3">
+      <div class="card-header"><i class="bi bi-building me-2 text-primary"></i><span>Supplier &amp; period</span></div>
+      <div class="p-3">
+        <div class="row g-2 supplier-period-row align-items-end">
+          <div class="col"><label class="form-label">Location</label>{{ form.location_filter }}</div>
+          <div class="col-md-3"><label class="form-label">Supplier *</label>{{ form.supplier }}</div>
+          <div class="col"><label class="form-label">Period</label>{{ form.period }}</div>
+          <div class="col"><label class="form-label">Year</label>{{ form.year }}</div>
+          <div class="col"><label class="form-label">Period Start</label>{{ form.period_start }}</div>
+          <div class="col"><label class="form-label">Period End</label>{{ form.period_end }}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-3 equal-row">
+      <!-- Left: KPI scores -->
+      <div class="col-lg-7">
+        <div class="card-premium card-3d kpi-scores-card">
+          <div class="card-header"><i class="bi bi-sliders me-2 text-primary"></i><span>KPI Scores</span></div>
+          <div class="p-3 card-body-flex">
+            <p class="score-help mb-3">
+              Rate each condition 1–5 based on this period's supplier activity. Leave N/A if there were no transactions. Live result recalculates as you adjust ratings.
+            </p>
+            {% for field_name, label, weight in score_fields %}
+            <div class="score-row">
+              <div class="score-label">{{ label }} <span class="weight-tag">{{ weight }}</span></div>
+              <div class="score-btns" data-field="{{ field_name }}">
+                {% for v in "12345" %}<button type="button" class="score-btn" data-v="{{ v }}">{{ v }}</button>{% endfor %}
+                <button type="button" class="score-btn na-btn" data-v="">N/A</button>
+              </div>
+              <input type="hidden" name="{{ field_name }}" id="id_{{ field_name }}" value="" data-weight="{{ weight }}">
+            </div>
+            {% endfor %}
+            <div class="mt-2"><label class="form-label">Notes</label>{{ form.notes }}</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Live result -->
+      <div class="col-lg-5">
+        <div class="live-panel">
+          <h3>Live result</h3>
+          <div class="hint">Recalculates as you adjust ratings</div>
+
+          <div class="gauge-wrap">
+            <svg viewBox="0 0 168 168">
+              <circle cx="84" cy="84" r="68" fill="none" stroke="#eef2f7" stroke-width="22"/>
+              <circle id="gaugeTrack" cx="84" cy="84" r="68" fill="none" stroke="#e2e8f0" stroke-width="22"
+                stroke-dasharray="427.3" stroke-dashoffset="0" opacity="0.5"/>
+              <circle id="gaugeArc" cx="84" cy="84" r="68" fill="none" stroke="#2563eb" stroke-width="22"
+                stroke-linecap="round" stroke-dasharray="427.3" stroke-dashoffset="427.3"
+                style="transition: stroke-dashoffset 0.45s ease, stroke 0.3s ease"/>
+            </svg>
+            <div class="gauge-center">
+              <div class="score" id="liveScore">—</div>
+              <div class="sub">SCORE / 5.00</div>
+            </div>
+          </div>
+
+          <span class="band-pill band-na" id="liveBand">—</span>
+
+          <table class="contrib-table">
+            <thead><tr><th>Criterion</th><th>Weight</th><th>Contribution</th></tr></thead>
+            <tbody id="contribBody">
+              <tr><td>Compliance</td><td>30%</td><td id="c_comp">—</td></tr>
+              <tr><td>Rejection</td><td>30%</td><td id="c_rej">—</td></tr>
+              <tr><td>On-time Delivery</td><td>20%</td><td id="c_del">—</td></tr>
+              <tr><td>Response</td><td>10%</td><td id="c_res">—</td></tr>
+              <tr><td>Dependency</td><td>10%</td><td id="c_dep">—</td></tr>
+              <tr class="total"><td>Total</td><td></td><td id="c_tot">—</td></tr>
+            </tbody>
+          </table>
+
+          <div class="action-btns">
+            <button type="submit" class="btn-draft" onclick="document.getElementById('id_workflow_status').value='DRAFT'">Save Draft</button>
+            <button type="submit" class="btn-submit-rev" onclick="document.getElementById('id_workflow_status').value='SUBMITTED'">Submit for Review</button>
+            {% if can_approve %}
+            <button type="submit" class="btn-approve" onclick="document.getElementById('id_workflow_status').value='APPROVED'">Approve</button>
+            {% endif %}
+          </div>
+          {% if can_approve %}
+          <p class="approve-note">Approval is restricted to Manager / Director (DQA or Audit Manager). Approved records become read-only.</p>
+          {% else %}
+          <p class="approve-note">Submit for review. Final approval is given by Manager or Director only.</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </form>
+
+  <div class="card-premium card-3d mt-4" id="historyCard">
+    <div class="card-header"><i class="bi bi-clock-history me-2 text-primary"></i><span>Assessment history</span></div>
+    <div class="px-3 pt-2 small text-muted" id="historySub">Select a supplier to view prior periods</div>
+    <div class="table-responsive">
+      <table class="table table-premium history-table mb-0">
+        <thead>
+          <tr><th>Period</th><th>Score</th><th>Performance level</th><th>Status</th><th>Evaluator</th><th>Date</th></tr>
+        </thead>
+        <tbody id="historyBody">
+          <tr><td colspan="6" class="text-center text-muted py-3">No history yet</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+const WEIGHTS = { compliance_score: 0.30, rejection_score: 0.30, delivery_score: 0.20, response_score: 0.10, dependency_score: 0.10 };
+const CIRC = 2 * Math.PI * 68; // thicker ring
+
+function recalc() {
+  let sum = 0, wsum = 0;
+  const vals = {};
+  for (const [field, w] of Object.entries(WEIGHTS)) {
+    const el = document.getElementById('id_' + field);
+    const v = el ? el.value : '';
+    if (v !== '' && v != null) {
+      const n = parseFloat(v);
+      vals[field] = n;
+      sum += n * w;
+      wsum += w;
+    } else {
+      vals[field] = null;
+    }
+  }
+  const score = wsum > 0 ? (sum / wsum) : null;
+  const scoreEl = document.getElementById('liveScore');
+  const band = document.getElementById('liveBand');
+  const arc = document.getElementById('gaugeArc');
+  if (score == null) {
+    scoreEl.textContent = '—';
+    band.textContent = '—'; band.className = 'band-pill band-na';
+    arc.style.strokeDashoffset = CIRC;
+    arc.setAttribute('stroke', '#94a3b8');
+  } else {
+    scoreEl.textContent = score.toFixed(2);
+    const pct = Math.min(score / 5, 1);
+    arc.style.strokeDashoffset = CIRC * (1 - pct);
+    if (score < 1.5) {
+      band.textContent = 'Critical'; band.className = 'band-pill band-crit';
+      arc.setAttribute('stroke', '#dc2626');
+      scoreEl.style.color = '#b91c1c';
+    } else if (score < 3) {
+      band.textContent = 'Enhanced'; band.className = 'band-pill band-enh';
+      arc.setAttribute('stroke', '#d97706');
+      scoreEl.style.color = '#b45309';
+    } else {
+      band.textContent = 'Satisfactory'; band.className = 'band-pill band-sat';
+      arc.setAttribute('stroke', '#059669');
+      scoreEl.style.color = '#047857';
+    }
+  }
+  const fmt = (f, w) => vals[f] == null ? '—' : (vals[f] * w).toFixed(2);
+  document.getElementById('c_comp').textContent = fmt('compliance_score', 0.30);
+  document.getElementById('c_rej').textContent = fmt('rejection_score', 0.30);
+  document.getElementById('c_del').textContent = fmt('delivery_score', 0.20);
+  document.getElementById('c_res').textContent = fmt('response_score', 0.10);
+  document.getElementById('c_dep').textContent = fmt('dependency_score', 0.10);
+  document.getElementById('c_tot').textContent = score == null ? '—' : score.toFixed(2);
+}
+
+document.querySelectorAll('.score-btns').forEach(group => {
+  const field = group.dataset.field;
+  const hidden = document.getElementById('id_' + field);
+  group.querySelectorAll('.score-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      group.querySelectorAll('.score-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      hidden.value = btn.dataset.v;
+      recalc();
+    });
+  });
+});
+
+const QUARTER_DATES = { Q1: [1,1,4,30], Q2: [5,1,8,31], Q3: [9,1,12,31] };
+function updateDates() {
+  const period = document.getElementById('id_period')?.value;
+  const year = parseInt(document.getElementById('id_year')?.value) || 2026;
+  const d = QUARTER_DATES[period]; if (!d) return;
+  const pad = n => String(n).padStart(2,'0');
+  const s = document.getElementById('id_period_start');
+  const e = document.getElementById('id_period_end');
+  if (s) s.value = `${year}-${pad(d[0])}-${pad(d[1])}`;
+  if (e) e.value = `${year}-${pad(d[2])}-${pad(d[3])}`;
+}
+document.getElementById('id_period')?.addEventListener('change', updateDates);
+document.getElementById('id_year')?.addEventListener('change', updateDates);
+
+const allOptions = [];
+const supplierSelect = document.getElementById('id_supplier');
+if (supplierSelect) {
+  Array.from(supplierSelect.options).forEach(o => allOptions.push({value: o.value, text: o.text}));
+  document.getElementById('id_location_filter')?.addEventListener('change', function() {
+    const loc = this.value; const current = supplierSelect.value;
+    supplierSelect.innerHTML = '';
+    allOptions.forEach(o => {
+      if (!o.value) { supplierSelect.add(new Option(o.text, o.value)); return; }
+      const isLocal = o.text.startsWith('L'); const isForeign = o.text.startsWith('F');
+      if (!loc || (loc === 'LOCAL' && isLocal) || (loc === 'FOREIGN' && isForeign))
+        supplierSelect.add(new Option(o.text, o.value));
+    });
+    if ([...supplierSelect.options].some(o => o.value === current)) supplierSelect.value = current;
+  });
+  supplierSelect.addEventListener('change', loadHistory);
+}
+
+function loadHistory() {
+  const id = supplierSelect?.value;
+  const body = document.getElementById('historyBody');
+  const sub = document.getElementById('historySub');
+  if (!id) { body.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-3">No history yet</td></tr>'; return; }
+  fetch('/api/supplier-history/' + id + '/')
+    .then(r => r.json())
+    .then(data => {
+      sub.textContent = data.supplier + ' — all periods, most recent first';
+      if (!data.rows.length) {
+        body.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-3">No prior assessments</td></tr>';
+        return;
+      }
+      body.innerHTML = data.rows.map(r => `<tr>
+        <td>${r.period}</td>
+        <td><strong>${r.score}</strong></td>
+        <td><span class="badge-kpi ${r.band_class}">${r.band}</span></td>
+        <td>${r.status}</td>
+        <td>${r.evaluator}</td>
+        <td>${r.date}</td>
+      </tr>`).join('');
+    }).catch(() => {});
+}
+
+recalc();
+</script>
+{% endblock %}

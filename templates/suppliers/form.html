@@ -1,0 +1,303 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block page_header %}
+<h1><i class="bi bi-building-add text-primary"></i> {{ title }}</h1>
+<div class="sub">Add or update supplier on the Approved Supplier List · Compliance & Documents</div>
+{% endblock %}
+{% block content %}
+<form method="post" enctype="multipart/form-data" class="form-premium" id="supplierForm">
+  {% csrf_token %}
+  <div class="row g-3">
+
+    <!-- LEFT: Supplier fields -->
+    <div class="col-lg-6">
+      <div class="card-premium animate-in">
+        <div class="p-3">
+          <div class="form-section">
+            <div class="form-section-title">Identity</div>
+            <div class="row g-2">
+              <div class="col-md-4"><label class="form-label">ASL Number *</label>{{ form.asl_number }}</div>
+              <div class="col-md-8"><label class="form-label">Supplier Name *</label>{{ form.name }}</div>
+              <div class="col-md-4"><label class="form-label">Location</label>{{ form.location }}</div>
+              <div class="col-md-4"><label class="form-label">Scope</label>{{ form.scope }}</div>
+              <div class="col-md-4"><label class="form-label">Status</label>{{ form.status }}</div>
+              <div class="col-12"><label class="form-label">Service / Product</label>{{ form.service }}</div>
+              <div class="col-12"><label class="form-label">Address</label>{{ form.address }}</div>
+            </div>
+          </div>
+          <div class="form-section">
+            <div class="form-section-title">Approval & Audit</div>
+            <div class="row g-2">
+              <div class="col-md-4"><label class="form-label">Date Added</label>{{ form.date_added }}</div>
+              <div class="col-md-4"><label class="form-label">Date Expiry <span class="text-muted small">(auto +2 years)</span></label>{{ form.date_expiry }}</div>
+              <div class="col-md-4"><label class="form-label">Default Audit Type</label>{{ form.default_audit_type }}</div>
+            </div>
+          </div>
+          <div class="form-section">
+            <div class="form-section-title">Contact (optional)</div>
+            <div class="row g-2">
+              <div class="col-md-4"><label class="form-label">Contact Person</label>{{ form.contact_person }}</div>
+              <div class="col-md-4"><label class="form-label">Contact Number</label>{{ form.contact_number }}</div>
+              <div class="col-md-4"><label class="form-label">Email</label>{{ form.email }}</div>
+              <div class="col-12"><label class="form-label">Notes</label>{{ form.notes }}</div>
+            </div>
+          </div>
+          <div class="d-flex gap-2 mt-2">
+            <button type="submit" class="btn btn-uuds"><i class="bi bi-check-lg me-1"></i> Save Supplier</button>
+            <a href="{% url 'supplier_list' %}" class="btn btn-outline-secondary">Cancel</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: Compliance & Documents (sample style) -->
+    <div class="col-lg-6">
+      <div class="card-premium animate-in">
+        <div class="p-3">
+
+          <!-- APPROVAL CERTIFICATES -->
+          <div class="comp-section">
+            <div class="form-section-title">Compliance & Documents</div>
+            <div class="comp-subtitle">APPROVAL CERTIFICATES</div>
+
+            <div class="drop-zone" id="dropZone">
+              <i class="bi bi-cloud-arrow-up"></i>
+              <div class="dz-title">Drag & Drop</div>
+              <div class="dz-sub">File upload · PDF, PNG, JPG</div>
+              <input type="file" name="documents" id="docFiles" multiple accept=".pdf,.png,.jpg,.jpeg" class="dz-input">
+            </div>
+
+            <div class="mb-2 mt-2">
+              <label class="form-label small mb-1">Document type for new uploads</label>
+              <select name="doc_type" class="form-select form-select-sm" id="docTypeSelect">
+                {% for val, label in doc_type_choices %}
+                <option value="{{ val }}">{{ label }}</option>
+                {% endfor %}
+              </select>
+              <div class="form-text" style="font-size:0.72rem">Same type is applied to all files selected in this upload. Re-upload with different type if needed.</div>
+            </div>
+
+            <div id="filePreview" class="file-list mb-2"></div>
+
+            {% if documents %}
+            <div class="file-list">
+              {% for d in documents %}
+              <div class="file-row">
+                <div class="file-left">
+                  <i class="bi bi-file-earmark-pdf text-danger"></i>
+                  <div>
+                    <div class="file-name">{{ d.original_name|default:d.file.name }}</div>
+                    <div class="file-meta">{{ d.get_doc_type_display }} · {{ d.size_display }}</div>
+                  </div>
+                </div>
+                <div class="file-right">
+                  <a href="{{ d.file.url }}" target="_blank" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Open"><i class="bi bi-box-arrow-up-right"></i></a>
+                  {% if is_edit %}
+                  <button type="submit" name="delete_document" value="{{ d.pk }}" class="btn btn-sm btn-outline-danger py-0 px-2" onclick="return confirm('Remove this document?')" title="Delete"><i class="bi bi-trash"></i></button>
+                  {% endif %}
+                </div>
+              </div>
+              {% endfor %}
+            </div>
+            {% endif %}
+          </div>
+
+          <!-- CAPABILITY LISTS -->
+          <div class="comp-section mt-3">
+            <div class="comp-subtitle">CAPABILITY LISTS</div>
+            <div class="table-responsive">
+              <table class="table table-sm table-premium mb-1" id="capTable">
+                <thead>
+                  <tr>
+                    <th>Capability Line</th>
+                    <th style="width:70px"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for c in capabilities %}
+                  <tr>
+                    <td>
+                      <input type="text" name="cap_edit_{{ c.pk }}" value="{{ c.line_text }}" class="form-control form-control-sm">
+                    </td>
+                    <td class="text-end">
+                      <button type="submit" name="delete_capability" value="{{ c.pk }}" class="btn btn-sm btn-outline-danger py-0 px-1" onclick="return confirm('Remove this line?')" title="Delete"><i class="bi bi-trash"></i></button>
+                    </td>
+                  </tr>
+                  {% empty %}
+                  <tr class="empty-cap"><td colspan="2" class="text-muted small text-center py-2">No capability lines yet</td></tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+            <div class="input-group input-group-sm mt-1">
+              <input type="text" name="add_capability" class="form-control" placeholder="e.g. P/N 123456 – Wheel Assembly – Approved for AMO" id="newCapInput">
+              <button type="button" class="btn btn-outline-uuds" id="addCapBtn"><i class="bi bi-plus-lg"></i> Add</button>
+            </div>
+            <div class="form-text" style="font-size:0.72rem">Lines are saved when you click Save Supplier. Use Add to queue another row before saving.</div>
+          </div>
+
+          <!-- LIVE COMPLIANCE CHECKLIST -->
+          <div class="comp-section mt-3">
+            <div class="comp-subtitle">LIVE COMPLIANCE CHECKLIST</div>
+            {% if compliance %}
+            <div class="checklist-grid">
+              {% for key, label, done in compliance.items %}
+              <div class="check-item {% if done %}done{% else %}miss{% endif %}">
+                {% if done %}
+                <i class="bi bi-check-circle-fill text-success"></i>
+                {% else %}
+                <i class="bi bi-x-circle-fill text-danger"></i>
+                {% endif %}
+                <span>{{ label }}</span>
+              </div>
+              {% endfor %}
+            </div>
+            <div class="compliance-score mt-2 score-{{ compliance.score_badge|lower }}">
+              COMPLIANCE SCORE: {{ compliance.score_percent }}% ({{ compliance.score_badge }} Badge)
+              {% if compliance.score_percent < 100 %} – Pending items{% else %} – Ready{% endif %}
+            </div>
+            {% else %}
+            <div class="text-muted small">Save the supplier first to generate the live checklist. Score updates from documents, contact, expiry, audit type and capability lines.</div>
+            <div class="checklist-grid mt-2 opacity-50">
+              <div class="check-item miss"><i class="bi bi-x-circle text-danger"></i> EASA Form 1 / Release certificate</div>
+              <div class="check-item miss"><i class="bi bi-x-circle text-danger"></i> ISO 9001 certificate</div>
+              <div class="check-item miss"><i class="bi bi-x-circle text-danger"></i> GCAA / authority approval</div>
+              <div class="check-item miss"><i class="bi bi-x-circle text-danger"></i> AMO / POA scope certificate</div>
+              <div class="check-item miss"><i class="bi bi-x-circle text-danger"></i> Contact person & email</div>
+              <div class="check-item miss"><i class="bi bi-x-circle text-danger"></i> Approval expiry date</div>
+              <div class="check-item miss"><i class="bi bi-x-circle text-danger"></i> Default audit type</div>
+              <div class="check-item miss"><i class="bi bi-x-circle text-danger"></i> Capability line defined</div>
+            </div>
+            {% endif %}
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+</form>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+.comp-section { margin-bottom: 0.5rem; }
+.comp-subtitle {
+  font-size: 0.72rem; font-weight: 700; letter-spacing: 0.6px;
+  color: var(--gray-500); margin-bottom: 0.65rem; text-transform: uppercase;
+}
+.drop-zone {
+  border: 2px dashed #cbd5e1; border-radius: 12px; padding: 1.5rem 1rem;
+  text-align: center; background: #f8fafc; position: relative; cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+}
+.drop-zone:hover, .drop-zone.dragover {
+  border-color: #0a4d8c; background: #f0f7ff;
+}
+.drop-zone i { font-size: 2rem; color: #94a3b8; }
+.dz-title { font-weight: 600; color: #334155; margin-top: 0.35rem; }
+.dz-sub { font-size: 0.78rem; color: #94a3b8; }
+.dz-input {
+  position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+}
+.file-list { display: flex; flex-direction: column; gap: 0.4rem; }
+.file-row {
+  display: flex; align-items: center; justify-content: space-between;
+  background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;
+  padding: 0.5rem 0.75rem; font-size: 0.85rem;
+}
+.file-left { display: flex; align-items: center; gap: 0.6rem; min-width: 0; }
+.file-name { font-weight: 600; color: #1e293b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
+.file-meta { font-size: 0.72rem; color: #64748b; }
+.file-right { display: flex; gap: 0.3rem; flex-shrink: 0; }
+.checklist-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem 1rem;
+}
+.check-item {
+  display: flex; align-items: flex-start; gap: 0.4rem;
+  font-size: 0.8rem; color: #334155;
+}
+.check-item i { margin-top: 0.1rem; flex-shrink: 0; }
+.compliance-score {
+  display: inline-block; padding: 0.4rem 0.85rem; border-radius: 8px;
+  font-size: 0.8rem; font-weight: 700; border: 1.5px solid;
+}
+.score-green { background: #ecfdf5; color: #047857; border-color: #6ee7b7; }
+.score-amber { background: #fffbeb; color: #b45309; border-color: #fcd34d; }
+.score-red { background: #fef2f2; color: #b91c1c; border-color: #fca5a5; }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function addYears(dateStr, years) {
+  if (!dateStr) return '';
+  const d = new Date(dateStr + 'T00:00:00');
+  d.setFullYear(d.getFullYear() + years);
+  const pad = n => String(n).padStart(2,'0');
+  return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate());
+}
+const added = document.getElementById('id_date_added');
+const expiry = document.getElementById('id_date_expiry');
+if (added && expiry) {
+  added.addEventListener('change', () => {
+    if (added.value) expiry.value = addYears(added.value, 2);
+  });
+  if (!added.value) {
+    const t = new Date();
+    const pad = n => String(n).padStart(2,'0');
+    added.value = t.getFullYear() + '-' + pad(t.getMonth()+1) + '-' + pad(t.getDate());
+    expiry.value = addYears(added.value, 2);
+  } else if (!expiry.value) {
+    expiry.value = addYears(added.value, 2);
+  }
+}
+
+// Drag & drop + file preview
+const dropZone = document.getElementById('dropZone');
+const docFiles = document.getElementById('docFiles');
+const filePreview = document.getElementById('filePreview');
+
+function renderPreview(files) {
+  filePreview.innerHTML = '';
+  Array.from(files).forEach(f => {
+    const size = f.size < 1024*1024 ? (f.size/1024).toFixed(0)+' KB' : (f.size/1024/1024).toFixed(1)+' MB';
+    const row = document.createElement('div');
+    row.className = 'file-row';
+    row.innerHTML = `<div class="file-left"><i class="bi bi-file-earmark text-primary"></i><div><div class="file-name">${f.name}</div><div class="file-meta">Ready to upload · ${size}</div></div></div>`;
+    filePreview.appendChild(row);
+  });
+}
+docFiles.addEventListener('change', () => renderPreview(docFiles.files));
+['dragenter','dragover'].forEach(ev => {
+  dropZone.addEventListener(ev, e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+});
+['dragleave','drop'].forEach(ev => {
+  dropZone.addEventListener(ev, e => { e.preventDefault(); dropZone.classList.remove('dragover'); });
+});
+dropZone.addEventListener('drop', e => {
+  docFiles.files = e.dataTransfer.files;
+  renderPreview(docFiles.files);
+});
+
+// Add capability row (client-side queue before save)
+const addCapBtn = document.getElementById('addCapBtn');
+const newCapInput = document.getElementById('newCapInput');
+const capTable = document.getElementById('capTable')?.querySelector('tbody');
+let capIdx = 0;
+if (addCapBtn && newCapInput && capTable) {
+  addCapBtn.addEventListener('click', () => {
+    const val = newCapInput.value.trim();
+    if (!val) return;
+    const empty = capTable.querySelector('.empty-cap');
+    if (empty) empty.remove();
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td><input type="text" name="cap_line_${capIdx++}" value="${val.replace(/"/g,'&quot;')}" class="form-control form-control-sm"></td>
+      <td class="text-end"><button type="button" class="btn btn-sm btn-outline-danger py-0 px-1" onclick="this.closest('tr').remove()"><i class="bi bi-trash"></i></button></td>`;
+    capTable.appendChild(tr);
+    newCapInput.value = '';
+    // Move value into a hidden-style field already in row; clear name on input so it doesn't double-submit
+    newCapInput.removeAttribute('name');
+  });
+}
+</script>
+{% endblock %}

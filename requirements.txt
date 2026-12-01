@@ -1,0 +1,19 @@
+# UUDS QMS Portal — Python dependencies
+# Install:  pip install -r requirements.txt
+
+# Web framework
+Django>=5.2,<5.3
+
+# Forms (Bootstrap 5)
+django-crispy-forms>=2.3
+crispy-bootstrap5>=2024.10
+
+# Excel import / export (ASL, KPI)
+openpyxl>=3.1.2
+pandas>=2.0.0
+
+# Production-style server for office LAN (launcher uses this)
+waitress>=3.0.0
+
+# Optional — only if you switch from SQLite to PostgreSQL later
+# psycopg[binary]>=3.2

@@ -1,0 +1,486 @@
+{% extends "base.html" %}
+{% block title %}Supplier Performance / KPI{% endblock %}
+{% block topbar_theme %}theme-kpi{% endblock %}
+{% block page_header %}
+<div class="kpi-page-title">
+  <div>
+    <h1><i class="bi bi-bar-chart-line text-primary"></i> Supplier Performance / KPI</h1>
+    <div class="sub">UUDS-QA-Audit-15 · Quarterly surveillance (Q1 · Q2 · Q3) — 4 months each · UUDS-QP-05 Rev 9</div>
+  </div>
+</div>
+{% endblock %}
+{% block content %}
+<style>
+.kpi-toolbar-equal{}
+.btn-toolbar-custom, a.btn-toolbar-custom, .kpi-toolbar .btn, .asl-toolbar-actions + * {
+  min-width: 120px !important;
+  height: 36px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  padding: 0 14px !important;
+  box-sizing: border-box !important;
+}
+/* equal action buttons on KPI page */
+a.btn-outline-primary.btn-toolbar-custom,
+a.btn-outline-secondary.btn-toolbar-custom,
+a.btn-glow-amber.btn-toolbar-custom,
+a.btn-primary.btn-toolbar-custom,
+a.btn-glow-amber {
+  min-width: 120px !important;
+  height: 36px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+.kpi-action-btns{
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  flex-wrap:nowrap;
+}
+.kpi-act-btn{
+  display:inline-flex !important;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  min-width:118px;
+  height:36px;
+  padding:0 12px;
+  border-radius:9px;
+  font-size:12.5px;
+  font-weight:700;
+  text-decoration:none !important;
+  border:1.5px solid;
+  background:#fff;
+  transition: transform .15s ease, box-shadow .15s ease, background .15s ease;
+  white-space:nowrap;
+  box-sizing:border-box;
+}
+.kpi-act-btn i{font-size:14px;line-height:1}
+.kpi-act-btn:hover{transform:translateY(-2px);box-shadow:0 6px 14px rgba(15,23,42,.1)}
+.kpi-act-blue{border-color:#3b82f6;color:#1d4ed8}
+.kpi-act-blue:hover{background:#eff6ff;color:#1e40af}
+.kpi-act-slate{border-color:#64748b;color:#334155}
+.kpi-act-slate:hover{background:#f8fafc;color:#0f172a}
+.kpi-act-amber{border-color:#f59e0b;color:#b45309}
+.kpi-act-amber:hover{background:#fffbeb;color:#92400e}
+.kpi-act-primary{border-color:#2563eb;background:#2563eb;color:#fff}
+.kpi-act-primary:hover{background:#1d4ed8;color:#fff;box-shadow:0 6px 16px rgba(37,99,235,.3)}
+</style>
+
+<style>
+.kpi-bottom-fix{}
+.kpi-info,.kpi-footnote,#kpiInfoStrip{display:none!important;height:0!important;margin:0!important;padding:0!important;border:0!important}
+.right-column{display:flex;flex-direction:column;gap:10px}
+.kpi-workspace{align-items:start!important;margin-bottom:0!important;padding-bottom:0!important}
+.kpi-table-wrap{max-height:calc(100vh - 260px);overflow:auto}
+.left-column .kpi-panel{margin-bottom:0}
+.content-area{padding-bottom:4px!important}
+</style>
+
+<style>
+.kpi-tight-v2{}
+.kpi-workspace{margin-bottom:0!important}
+.kpi-table-card,.kpi-detail-card{margin-bottom:0!important}
+.kpi-table-wrap{max-height:calc(100vh - 280px);overflow:auto}
+.content-area{padding-bottom:4px!important}
+.kpi-shell > .alert, .kpi-shell > .text-muted, .kpi-footnote, #kpiInfoStrip{display:none!important}
+</style>
+
+<style>.kpi-shell,.kpi-workspace{margin-bottom:0!important;padding-bottom:0!important}.content-area{padding-bottom:8px!important}#kpiInfoStrip,.kpi-footnote{display:none!important}</style>
+
+<style>
+.kpi-workspace{--blue:#0d6efd;--navy:#0b2442;--green:#079669;--orange:#f59e0b;--red:#ef3340;--purple:#7c3aed;--border:#dde5ef;--muted:#6c7d95;font-size:14px}
+.kpi-summary-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:14px}
+.summary-card{background:#fff;border:1px solid #e8edf4;border-radius:13px;min-height:98px;padding:17px 16px;display:flex;align-items:center;gap:14px;box-shadow:0 5px 18px rgba(25,48,77,.06);transition:.22s ease;border-top:3px solid #94a3b8}
+.kpi-summary-grid .summary-card:nth-child(1){border-top-color:#1976ff}
+.kpi-summary-grid .summary-card:nth-child(2){border-top-color:#18ad78}
+.kpi-summary-grid .summary-card:nth-child(3){border-top-color:#ffab2e}
+.kpi-summary-grid .summary-card:nth-child(4){border-top-color:#ff4854}
+.kpi-summary-grid .summary-card:nth-child(5){border-top-color:#8b46ef}
+.summary-card:hover{transform:translateY(-3px) rotate(-0.5deg);box-shadow:0 10px 26px rgba(25,48,77,.12),0 0 22px rgba(124,58,237,.14)}
+.summary-icon{width:49px;height:49px;min-width:49px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:21px}
+.summary-blue{background:linear-gradient(135deg,#1976ff,#0757cf)}
+.summary-green{background:linear-gradient(135deg,#18ad78,#06845c)}
+.summary-orange{background:linear-gradient(135deg,#ffab2e,#ee8100)}
+.summary-red{background:linear-gradient(135deg,#ff4854,#d8202e)}
+.summary-purple{background:linear-gradient(135deg,#8b46ef,#6425c7)}
+.summary-value{font-size:26px;line-height:1;font-weight:800;color:#15233b;margin-bottom:5px}
+.summary-title{font-weight:700;color:#263750;font-size:13.5px}
+.summary-sub{color:var(--muted);font-size:12px;margin-top:2px}
+.kpi-toolbar{background:#fff;border:1px solid #e4eaf2;border-radius:13px;padding:11px;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;box-shadow:0 4px 16px rgba(20,44,78,.05);flex-wrap:wrap}
+.toolbar-filter{display:flex;gap:8px;align-items:center;flex:1;flex-wrap:wrap}
+.toolbar-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.supplier-search{position:relative;flex:1;max-width:340px;min-width:180px}
+.supplier-search i{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#708197}
+.supplier-search input{padding-left:35px}
+.kpi-toolbar .form-control,.kpi-toolbar .form-select{min-height:36px;font-size:12px;border-color:#d9e2ed;border-radius:7px}
+.btn-toolbar-custom{min-height:36px;border-radius:7px;font-size:12px;font-weight:600;padding:7px 12px}
+.kpi-main-grid{display:grid;grid-template-columns:minmax(620px,2fr) minmax(390px,1fr);gap:14px;min-height:calc(100vh - 330px)}
+.kpi-panel{background:#fff;border:1px solid #e1e8f0;border-radius:13px;box-shadow:0 5px 18px rgba(20,44,78,.06);overflow:hidden}
+.performance-table-wrap{height:calc(100vh - 355px);min-height:0;overflow:auto}
+.performance-table{width:100%;margin:0;font-size:12px}
+.performance-table thead{position:sticky;top:0;z-index:4}
+.performance-table thead th{background:#f6f8fb;color:#65768d;font-size:10px;text-transform:uppercase;letter-spacing:.035em;border-bottom:1px solid #dde5ef;padding:13px 10px;white-space:nowrap}
+.performance-table td{padding:12px 10px;vertical-align:middle;border-bottom:1px solid #edf1f6;white-space:nowrap}
+.performance-row{cursor:pointer;transition:background .15s}
+.performance-row:hover{background:#f7faff}
+.performance-row.selected{background:#edf5ff;box-shadow:inset 3px 0 #0d6efd}
+.supplier-name{max-width:190px;overflow:hidden;text-overflow:ellipsis;font-weight:650;color:#1e293b}
+.asl-link{color:#0968e8;font-weight:700}
+.score-circle{width:43px;height:43px;border-radius:50%;display:inline-flex;justify-content:center;align-items:center;font-weight:800;font-size:13px;border:2px solid}
+.score-good{border-color:#0bb27a;color:#00845b;background:#effcf7}
+.score-warning{border-color:#f59e0b;color:#d97706;background:#fff9ea}
+.score-critical{border-color:#ef4444;color:#dc2626;background:#fff5f5}
+.score-na{border-color:#93a4bb;color:#71839b;background:#f5f7fa}
+.band-badge{display:inline-flex;align-items:center;border-radius:20px;padding:5px 10px;font-weight:700;font-size:10px}
+.band-satisfactory{background:#e7faf2;color:#07865c}
+.band-attention{background:#fff2df;color:#d97706}
+.band-critical{background:#ffe9eb;color:#d92a38}
+.band-not-assessed{background:#edf1f5;color:#687b91}
+.right-column{display:flex;flex-direction:column;gap:12px;min-width:0}
+.section-header{height:46px;padding:0 15px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #e8edf4;font-weight:750;color:#1e2d45;gap:8px}
+.selected-supplier-body{padding:15px}
+.supplier-heading{display:flex;align-items:center;gap:10px;margin-bottom:15px}
+.supplier-building-icon{width:37px;height:37px;border-radius:50%;background:#0d6efd;color:white;display:flex;align-items:center;justify-content:center;font-size:16px}
+.supplier-heading-name{font-size:15px;font-weight:800;color:#17253c;flex:1}
+.supplier-detail-grid{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid #edf1f5}
+.detail-column{padding:12px}
+.detail-column+.detail-column{border-left:1px solid #edf1f5}
+.detail-row{display:grid;grid-template-columns:45% 55%;margin-bottom:8px;gap:5px}
+.detail-label{color:#728198;font-size:10px}
+.detail-value{font-size:11px;font-weight:650;color:#283850}
+.overall-value{font-size:16px;color:#07865c;font-weight:800}
+.criterion-body{padding:13px 16px}
+.criterion-row{display:grid;grid-template-columns:86px 32px 1fr;gap:8px;align-items:center;margin-bottom:10px}
+.criterion-name{color:#4c5d73;font-size:11px}
+.criterion-score{font-weight:700;color:#36475f;font-size:11px;text-align:right}
+.criterion-track{height:9px;background:#edf1f5;border-radius:20px;overflow:hidden}
+.criterion-fill{height:100%;border-radius:20px;background:linear-gradient(90deg,#0ca66e,#087d55);width:var(--score-width);transition:width .5s ease}
+.assessment-history-table{width:100%;font-size:10px}
+.assessment-history-table th{color:#728198;background:#f7f9fb;font-size:9px;text-transform:uppercase;padding:8px 10px}
+.assessment-history-table td{padding:8px 10px;border-top:1px solid #edf1f5}
+.kpi-info{padding:11px 14px;border:1px solid #bad8ff;background:#f5faff;border-radius:10px;color:#52657c;font-size:10px}
+.kpi-info i{color:#0d6efd}
+.footer-count{padding:10px 14px;border-top:1px solid #edf1f5;font-size:12px;color:#667085}
+@media(max-width:1450px){.kpi-summary-grid{grid-template-columns:repeat(3,1fr)}.kpi-main-grid{grid-template-columns:1fr}.performance-table-wrap{height:auto;max-height:650px}}
+@media(max-width:900px){.kpi-summary-grid{grid-template-columns:repeat(2,1fr)}.kpi-toolbar{flex-direction:column;align-items:stretch}}
+</style>
+
+<div class="kpi-workspace">
+  <div class="kpi-summary-grid">
+    <div class="summary-card">
+      <div class="summary-icon summary-blue"><i class="bi bi-people-fill"></i></div>
+      <div>
+        <div class="summary-value">{{ total_suppliers }}</div>
+        <div class="summary-title">Total Suppliers</div>
+        <div class="summary-sub">In current scope</div>
+      </div>
+    </div>
+    <div class="summary-card">
+      <div class="summary-icon summary-green"><i class="bi bi-check-lg"></i></div>
+      <div>
+        <div class="summary-value">{{ satisfactory_count }}</div>
+        <div class="summary-title">Satisfactory</div>
+        <div class="summary-sub">≥ 3.00</div>
+      </div>
+    </div>
+    <div class="summary-card">
+      <div class="summary-icon summary-orange"><i class="bi bi-exclamation-lg"></i></div>
+      <div>
+        <div class="summary-value">{{ attention_count }}</div>
+        <div class="summary-title">Needs Attention</div>
+        <div class="summary-sub">1.50 – 2.99</div>
+      </div>
+    </div>
+    <div class="summary-card">
+      <div class="summary-icon summary-red"><i class="bi bi-x-lg"></i></div>
+      <div>
+        <div class="summary-value">{{ critical_count }}</div>
+        <div class="summary-title">Critical</div>
+        <div class="summary-sub">&lt; 1.50</div>
+      </div>
+    </div>
+    <div class="summary-card">
+      <div class="summary-icon summary-purple"><i class="bi bi-speedometer"></i></div>
+      <div>
+        <div class="summary-value">{{ average_kpi }} <span style="font-size:15px">/ 5</span></div>
+        <div class="summary-title">Average KPI</div>
+        <div class="summary-sub">Across assessed suppliers</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="kpi-toolbar">
+    <form method="get" class="toolbar-filter" id="performanceFilter">
+      <div class="supplier-search">
+        <i class="bi bi-search"></i>
+        <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Search supplier / ASL...">
+      </div>
+      <select name="period" class="form-select form-select-sm auto-submit" style="width:110px">
+        <option value="">All Periods</option>
+        {% for p in periods %}
+        <option value="{{ p }}" {% if period_f == p %}selected{% endif %}>{{ p }}</option>
+        {% endfor %}
+      </select>
+      <select name="year" class="form-select form-select-sm auto-submit" style="width:105px">
+        <option value="">All Years</option>
+        {% for y in years %}
+        <option value="{{ y }}" {% if year_f|stringformat:"s" == y|stringformat:"s" %}selected{% endif %}>{{ y }}</option>
+        {% endfor %}
+      </select>
+      <select name="band" class="form-select form-select-sm auto-submit" style="width:130px">
+        <option value="">All Bands</option>
+        <option value="Satisfactory" {% if band_f == 'Satisfactory' %}selected{% endif %}>Satisfactory</option>
+        <option value="Needs Attention" {% if band_f == 'Needs Attention' %}selected{% endif %}>Needs Attention</option>
+        <option value="Critical" {% if band_f == 'Critical' %}selected{% endif %}>Critical</option>
+        <option value="Not Assessed" {% if band_f == 'Not Assessed' %}selected{% endif %}>Not Assessed</option>
+      </select>
+      <select name="location" class="form-select form-select-sm auto-submit" style="width:120px">
+        <option value="">All Locations</option>
+        {% for loc in locations %}
+        <option value="{{ loc.0 }}" {% if location_f == loc.0 %}selected{% endif %}>{{ loc.1 }}</option>
+        {% endfor %}
+      </select>
+      <a href="{% url 'assessment_list' %}" class="btn btn-outline-secondary btn-glow-blue btn-toolbar-custom"><i class="bi bi-arrow-clockwise"></i> Clear</a>
+    </form>
+    <div class="toolbar-actions">
+      <div class="kpi-action-btns">
+        <a href="{% url 'generate_kpi_form' %}?year=2026" class="kpi-act-btn kpi-act-blue" title="Download KPI collection form">
+          <i class="bi bi-clipboard-data"></i><span>KPI Form</span>
+        </a>
+        <a href="mailto:procurement@uuds.ae?subject=UUDS%20QMS%20%E2%80%93%20Supplier%20Performance%20/%20KPI%20notification&body=Dear%20Procurement%20Team%2C%0A%0APlease%20find%20below%20the%20supplier%20performance%20/%20KPI%20update%20from%20the%20UUDS%20QMS%20Portal.%0A%0ASupplier%20Name%3A%20%5BSupplier%20Name%5D%0AASL%20No.%3A%20%5BASL%5D%0APeriod%3A%20%5BPeriod%5D%0AOverall%20KPI%3A%20%5BX.XX%20/%205.00%5D%0ABand%3A%20%5BSatisfactory%20/%20Needs%20Attention%20/%20Critical%5D%0A%0AKindly%20review%20and%20take%20the%20necessary%20procurement%20action%20as%20required.%0A%0ABest%20Regards%2C%0AUUDS%20QMS%20Portal%0AQuality%20Assurance%20Department%0AUUDS%20AERO%20DWC%20LLC" class="kpi-act-btn kpi-act-slate" title="Open Outlook draft to Procurement">
+          <i class="bi bi-envelope"></i><span>Email Proc</span>
+        </a>
+        <a href="{% url 'bulk_import_kpi' %}" class="kpi-act-btn kpi-act-amber" title="Import KPI scores">
+          <i class="bi bi-upload"></i><span>KPI Import</span>
+        </a>
+        <a href="{% url 'assessment_create' %}" class="kpi-act-btn kpi-act-primary" title="Create new assessment">
+          <i class="bi bi-plus-lg"></i><span>New Assessment</span>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <div class="kpi-main-grid">
+    <div class="kpi-panel">
+      <div class="performance-table-wrap">
+        <table class="table performance-table">
+          <thead>
+            <tr>
+              <th>ASL</th><th>Supplier</th><th>Period</th>
+              <th>Compliance</th><th>Rejection</th><th>Delivery</th>
+              <th>Response</th><th>Dependency</th><th>Overall KPI</th><th>Band</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in rows %}
+            <tr class="performance-row"
+                data-id="{{ r.supplier.pk }}"
+                data-name="{{ r.supplier.name }}"
+                data-asl="{{ r.supplier.asl_number }}"
+                data-location="{{ r.supplier.get_location_display }}"
+                data-period="{{ r.period }}"
+                data-compliance="{{ r.compliance|default_if_none:'' }}"
+                data-rejection="{{ r.rejection|default_if_none:'' }}"
+                data-delivery="{{ r.delivery|default_if_none:'' }}"
+                data-response="{{ r.response|default_if_none:'' }}"
+                data-dependency="{{ r.dependency|default_if_none:'' }}"
+                data-overall="{{ r.overall_kpi|default_if_none:'' }}"
+                data-band="{{ r.band }}"
+                data-assessment-id="{{ r.assessment_id|default:'' }}"
+                data-history-count="{{ r.history_count }}"
+                data-eval-date="{% if r.eval_date %}{{ r.eval_date|date:'d M Y' }}{% endif %}">
+              <td><span class="asl-link">{{ r.supplier.asl_number }}</span></td>
+              <td><div class="supplier-name" title="{{ r.supplier.name }}">{{ r.supplier.name }}</div></td>
+              <td>{{ r.period }}</td>
+              <td>{{ r.compliance|default:"N/A" }}</td>
+              <td>{{ r.rejection|default:"N/A" }}</td>
+              <td>{{ r.delivery|default:"N/A" }}</td>
+              <td>{{ r.response|default:"N/A" }}</td>
+              <td>{{ r.dependency|default:"N/A" }}</td>
+              <td>
+                {% if r.overall_kpi is not None %}
+                  {% if r.band == 'Satisfactory' %}<span class="score-circle score-good">{{ r.overall_kpi|floatformat:2 }}</span>
+                  {% elif r.band == 'Needs Attention' %}<span class="score-circle score-warning">{{ r.overall_kpi|floatformat:2 }}</span>
+                  {% else %}<span class="score-circle score-critical">{{ r.overall_kpi|floatformat:2 }}</span>{% endif %}
+                {% else %}<span class="score-circle score-na">N/A</span>{% endif %}
+              </td>
+              <td>
+                {% if r.band == 'Satisfactory' %}<span class="band-badge band-satisfactory">Satisfactory</span>
+                {% elif r.band == 'Needs Attention' %}<span class="band-badge band-attention">Needs Attention</span>
+                {% elif r.band == 'Critical' %}<span class="band-badge band-critical">Critical</span>
+                {% else %}<span class="band-badge band-not-assessed">Not Assessed</span>{% endif %}
+              </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="10" class="text-center text-muted py-5">No supplier performance records found.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="footer-count">Showing {{ total }} supplier{{ total|pluralize }}</div>
+    </div>
+
+    <div class="right-column">
+      <div class="kpi-panel">
+        <div class="section-header">
+          <span>Selected Supplier</span>
+          <div class="d-flex gap-1">
+            <a href="#" class="btn btn-sm btn-outline-primary" id="btnViewAssessment"><i class="bi bi-clipboard-check"></i> View Assessment</a>
+          </div>
+        </div>
+        <div class="selected-supplier-body">
+          <div class="supplier-heading">
+            <div class="supplier-building-icon"><i class="bi bi-building"></i></div>
+            <div class="supplier-heading-name" id="detailName">Select a supplier</div>
+            <span id="detailBand" class="band-badge band-not-assessed">—</span>
+          </div>
+          <div class="supplier-detail-grid">
+            <div class="detail-column">
+              <div class="detail-row"><div class="detail-label">ASL</div><div class="detail-value" id="detailAsl">—</div></div>
+              <div class="detail-row"><div class="detail-label">Location</div><div class="detail-value" id="detailLocation">—</div></div>
+              <div class="detail-row"><div class="detail-label">Current Period</div><div class="detail-value" id="detailPeriod">—</div></div>
+              <div class="detail-row"><div class="detail-label">Overall KPI</div><div class="overall-value" id="detailOverall">—</div></div>
+            </div>
+            <div class="detail-column">
+              <div class="detail-row"><div class="detail-label">Last Assessment</div><div class="detail-value" id="detailLast">—</div></div>
+              <div class="detail-row"><div class="detail-label">Assessments Completed</div><div class="detail-value" id="detailCount">—</div></div>
+              <div class="detail-row"><div class="detail-label">Band</div><div class="detail-value" id="detailBandText">—</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="kpi-panel criterion-card">
+        <div class="section-header">
+          <span>KPI by Criterion <span class="text-primary" id="criterionPeriod"></span></span>
+          <span class="text-muted" style="font-size:10px">Score (out of 5)</span>
+        </div>
+        <div class="criterion-body">
+          <div class="criterion-row"><div class="criterion-name">Compliance</div><div class="criterion-score" id="scoreCompliance">—</div><div class="criterion-track"><div class="criterion-fill" id="barCompliance" style="--score-width:0%"></div></div></div>
+          <div class="criterion-row"><div class="criterion-name">Rejection</div><div class="criterion-score" id="scoreRejection">—</div><div class="criterion-track"><div class="criterion-fill" id="barRejection" style="--score-width:0%"></div></div></div>
+          <div class="criterion-row"><div class="criterion-name">Delivery</div><div class="criterion-score" id="scoreDelivery">—</div><div class="criterion-track"><div class="criterion-fill" id="barDelivery" style="--score-width:0%"></div></div></div>
+          <div class="criterion-row"><div class="criterion-name">Response</div><div class="criterion-score" id="scoreResponse">—</div><div class="criterion-track"><div class="criterion-fill" id="barResponse" style="--score-width:0%"></div></div></div>
+          <div class="criterion-row"><div class="criterion-name">Dependency</div><div class="criterion-score" id="scoreDependency">—</div><div class="criterion-track"><div class="criterion-fill" id="barDependency" style="--score-width:0%"></div></div></div>
+        </div>
+      </div>
+
+      <div class="kpi-panel">
+        <div class="section-header">
+          <span>Assessment History</span>
+          <a href="{% url 'assessment_list' %}" style="font-size:10px" id="historyViewAll">View all</a>
+        </div>
+        <table class="assessment-history-table">
+          <thead><tr><th>Period</th><th>Overall KPI</th><th>Band</th><th>Assessment Date</th></tr></thead>
+          <tbody id="historyBody">
+            <tr><td colspan="4" class="text-muted text-center py-3">Select a supplier</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const HISTORY = {{ history_json|safe }};
+document.querySelectorAll('.auto-submit').forEach(el => el.addEventListener('change', () => el.form.submit()));
+
+function safeScore(value) {
+  const n = parseFloat(value);
+  return isNaN(n) ? null : n;
+}
+function setBar(scoreId, barId, value) {
+  const score = safeScore(value);
+  const scoreElement = document.getElementById(scoreId);
+  const bar = document.getElementById(barId);
+  if (!scoreElement || !bar) return;
+  if (score === null) {
+    scoreElement.textContent = 'N/A';
+    bar.style.setProperty('--score-width', '0%');
+    return;
+  }
+  scoreElement.textContent = score.toFixed(1);
+  bar.style.setProperty('--score-width', Math.max(0, Math.min(100, (score / 5) * 100)) + '%');
+}
+function setBandBadge(element, band) {
+  if (!element) return;
+  element.className = 'band-badge';
+  if (band === 'Satisfactory') element.classList.add('band-satisfactory');
+  else if (band === 'Needs Attention') element.classList.add('band-attention');
+  else if (band === 'Critical') element.classList.add('band-critical');
+  else element.classList.add('band-not-assessed');
+  element.textContent = band || 'Not Assessed';
+}
+function bandClass(band) {
+  if (band === 'Satisfactory') return 'band-satisfactory';
+  if (band === 'Needs Attention') return 'band-attention';
+  if (band === 'Critical') return 'band-critical';
+  return 'band-not-assessed';
+}
+function renderHistory(supplierId, asl) {
+  const body = document.getElementById('historyBody');
+  const items = HISTORY[String(supplierId)] || [];
+  if (!items.length) {
+    body.innerHTML = '<tr><td colspan="4" class="text-muted text-center py-3">No assessment history</td></tr>';
+    return;
+  }
+  body.innerHTML = items.map(h => {
+    const kpi = h.kpi ? parseFloat(h.kpi).toFixed(2) : 'N/A';
+    const color = h.band === 'Satisfactory' ? 'text-success' : (h.band === 'Critical' ? 'text-danger' : 'text-warning');
+    return `<tr>
+      <td>${h.period}</td>
+      <td class="${color} fw-bold">${kpi}</td>
+      <td><span class="band-badge ${bandClass(h.band)}">${h.band}</span></td>
+      <td>${h.date || '—'}</td>
+    </tr>`;
+  }).join('');
+  document.getElementById('historyViewAll').href = '{% url "assessment_list" %}?q=' + encodeURIComponent(asl || '');
+}
+
+document.querySelectorAll('.performance-row').forEach(row => {
+  row.addEventListener('click', function() {
+    document.querySelectorAll('.performance-row').forEach(r => r.classList.remove('selected'));
+    this.classList.add('selected');
+    const d = this.dataset;
+    document.getElementById('detailName').textContent = d.name || '—';
+    document.getElementById('detailAsl').textContent = d.asl || '—';
+    document.getElementById('detailLocation').textContent = d.location || '—';
+    document.getElementById('detailPeriod').textContent = d.period || '—';
+    document.getElementById('criterionPeriod').textContent = d.period ? '(' + d.period + ')' : '';
+    document.getElementById('detailLast').textContent = d.evalDate || '—';
+    document.getElementById('detailCount').textContent = d.historyCount || '0';
+    const overall = safeScore(d.overall);
+    document.getElementById('detailOverall').textContent = overall === null ? 'N/A' : overall.toFixed(2) + ' / 5.00';
+    const band = d.band || 'Not Assessed';
+    setBandBadge(document.getElementById('detailBand'), band);
+    document.getElementById('detailBandText').textContent = band;
+    setBar('scoreCompliance', 'barCompliance', d.compliance);
+    setBar('scoreRejection', 'barRejection', d.rejection);
+    setBar('scoreDelivery', 'barDelivery', d.delivery);
+    setBar('scoreResponse', 'barResponse', d.response);
+    setBar('scoreDependency', 'barDependency', d.dependency);
+    const viewBtn = document.getElementById('btnViewAssessment');
+    if (d.assessmentId) {
+      viewBtn.href = '/assessments/' + d.assessmentId + '/';
+      viewBtn.classList.remove('disabled');
+    } else {
+      viewBtn.href = '{% url "assessment_create" %}';
+      viewBtn.textContent = '';
+      viewBtn.innerHTML = '<i class="bi bi-plus-lg"></i> Create Assessment';
+    }
+    renderHistory(d.id, d.asl);
+  });
+});
+
+const firstRow = document.querySelector('.performance-row');
+if (firstRow) firstRow.click();
+</script>
+{% endblock %}

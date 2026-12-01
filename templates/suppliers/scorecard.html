@@ -1,0 +1,93 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Scorecard · {{ supplier.asl_number }} · {{ supplier.name }}</title>
+<style>
+  @page { size: A4; margin: 14mm; }
+  * { box-sizing: border-box; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; color: #0f172a; margin: 0; background: #f1f5f9; }
+  .sheet { max-width: 820px; margin: 18px auto; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 12px 40px rgba(15,23,42,.12); }
+  .head { background: linear-gradient(90deg, #0a2540 0%, #0d4d8c 100%); color: #fff; padding: 18px 22px; }
+  .head h1 { margin: 0; font-size: 18px; letter-spacing: .3px; }
+  .head .meta { margin-top: 6px; font-size: 11px; opacity: .9; }
+  .box { margin: 16px 22px; border: 1px solid #dbe3ee; border-radius: 12px; padding: 14px 16px; background: #f8fafc; }
+  .box .title { font-weight: 800; font-size: 14px; margin-bottom: 6px; color: #0f172a; }
+  .box .line { font-size: 12.5px; color: #334155; margin: 3px 0; }
+  table { width: calc(100% - 44px); margin: 0 22px 16px; border-collapse: collapse; font-size: 12.5px; }
+  th { background: #0a2540; color: #fff; text-align: left; padding: 9px 10px; font-size: 11px; }
+  td { border-bottom: 1px solid #e2e8f0; padding: 9px 10px; }
+  tr:nth-child(even) td { background: #f8fafc; }
+  .kpi-box { margin: 0 22px 16px; border-radius: 12px; padding: 14px 16px; background: linear-gradient(135deg, #e0f2fe, #f0f9ff); border: 1px solid #bae6fd; }
+  .kpi-box .big { font-size: 18px; font-weight: 800; color: #0369a1; }
+  .kpi-box .sub { font-size: 12px; color: #334155; margin-top: 4px; }
+  .sign { display: flex; justify-content: space-between; margin: 18px 22px 22px; font-size: 11.5px; color: #475569; }
+  .actions { max-width: 820px; margin: 0 auto 24px; display: flex; gap: 10px; justify-content: flex-end; padding: 0 8px; }
+  .actions a, .actions button { border: 0; border-radius: 8px; padding: 8px 14px; font-weight: 700; cursor: pointer; text-decoration: none; font-size: 13px; }
+  .btn-print { background: #0d6efd; color: #fff; }
+  .btn-back { background: #e2e8f0; color: #0f172a; }
+  @media print {
+    body { background: #fff; }
+    .actions { display: none !important; }
+    .sheet { box-shadow: none; margin: 0; max-width: none; }
+  }
+</style>
+</head>
+<body>
+<div class="actions">
+  <a class="btn-back" href="{% url 'supplier_detail' supplier.pk %}">← Back to supplier</a>
+  <button class="btn-print" onclick="window.print()">Print / Save PDF</button>
+</div>
+<div class="sheet">
+  <div class="head">
+    <h1>UUDS AERO — SUPPLIER QUALITY EVALUATION SCORECARD</h1>
+    <div class="meta">FORM REF: UUDS-QA-Audit-15 | GCAA CAR-145 COMPLIANCE<br>
+      Evaluation Date: {{ eval_date|date:"d/m/Y" }}{% if period_label %} · Period: {{ period_label }}{% endif %}
+    </div>
+  </div>
+  <div class="box">
+    <div class="title">Supplier: {{ supplier.name }} ({{ supplier.asl_number }})</div>
+    <div class="line"><strong>Service:</strong> {{ supplier.service|default:"—" }}</div>
+    <div class="line"><strong>Category / Scope:</strong> {{ supplier.get_supplier_type_display|default:supplier.supplier_type }} ({{ supplier.get_scope_display }})</div>
+    <div class="line"><strong>Address:</strong> {{ supplier.address|default:"—" }}</div>
+    <div class="line"><strong>Contact:</strong> {{ supplier.contact_person|default:"—" }} |
+      Email: {{ supplier.email|default:"—" }} |
+      Phone: {{ supplier.contact_number|default:"—" }}</div>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>Evaluation Metric</th>
+        <th style="width:12%">Weight</th>
+        <th style="width:22%">Recorded Performance</th>
+        <th style="width:16%">Assigned Score (1-5)</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for m in metrics %}
+      <tr>
+        <td>{{ forloop.counter }}. {{ m.name }}</td>
+        <td>{{ m.weight }}</td>
+        <td>{{ m.performance }}</td>
+        <td><strong>{{ m.score }}</strong></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <div class="kpi-box">
+    <div class="big">OVERALL KPI SCORE: {% if overall %}{{ overall }} / 5.00{% else %}N/A{% endif %}</div>
+    <div class="sub">
+      Current Approval Status: <strong>{{ status }}</strong><br>
+      Routine Audit Frequency: Every 2 Years | Surveillance Frequency: Every 4 Months<br>
+      Next 2-Year Audit Due: {% if next_audit %}{{ next_audit|date:"Y-m-d" }}{% else %}—{% endif %}
+      | Next Surveillance Due: {% if next_surv %}{{ next_surv|date:"Y-m-d" }}{% else %}—{% endif %}
+    </div>
+  </div>
+  <div class="sign">
+    <div>Auditor Verification: {{ auditor }}</div>
+    <div>DQA Approval Sign-Off: ________________</div>
+  </div>
+</div>
+</body>
+</html>

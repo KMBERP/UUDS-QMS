@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Import Surveillance{% endblock %}
+{% block page_title %}<i class="bi bi-upload"></i> Import Vendor Surveillance{% endblock %}
+{% block content %}
+<div class="card-premium animate-in" style="max-width:640px">
+  <div class="p-4">
+    <p class="text-muted small mb-3">
+      Upload the <strong>Vendor Surveillance Form</strong> Excel (e.g. <em>Copy of B15. Vendor Surveillance Form Q1_26 NEW.xlsx</em>).
+      The system reads the <strong>Surveillance</strong> sheet and maps scores into the Rev 9 KPI model.
+    </p>
+    <form method="post" enctype="multipart/form-data" class="form-premium">
+      {% csrf_token %}
+      <div class="mb-3">
+        <label class="form-label">Excel file</label>
+        <input type="file" name="file" accept=".xlsx,.xls" class="form-control" required>
+      </div>
+      <div class="row g-2 mb-3">
+        <div class="col-6">
+          <label class="form-label">Period</label>
+          <select name="period" class="form-select">
+            <option value="Q1">Q1</option>
+            <option value="Q2">Q2</option>
+            <option value="Q2" selected>Q2</option>
+            <option value="Q3">Q3</option>
+          </select>
+        </div>
+        <div class="col-6">
+          <label class="form-label">Year</label>
+          <input type="number" name="year" value="2026" class="form-control">
+        </div>
+      </div>
+      <button type="submit" class="btn btn-uuds"><i class="bi bi-cloud-upload me-1"></i> Import Assessments</button>
+      <a href="{% url 'assessment_list' %}" class="btn btn-outline-secondary">Cancel</a>
+    </form>
+    {% if result %}
+    <div class="alert alert-success mt-3 mb-0 small">
+      Created: {{ result.created }} · Updated: {{ result.updated }} · Skipped: {{ result.skipped }}
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

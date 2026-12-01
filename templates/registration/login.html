@@ -1,0 +1,1152 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Login | UUDS QMS Portal</title>
+<link rel="icon" type="image/x-icon" href="{% static 'favicon.ico' %}">
+<link rel="icon" type="image/png" sizes="32x32" href="{% static 'img/qms_icon_32.png' %}">
+<link rel="icon" type="image/png" sizes="16x16" href="{% static 'img/qms_icon_16.png' %}">
+<link rel="apple-touch-icon" sizes="180x180" href="{% static 'apple-touch-icon.png' %}">
+<link rel="manifest" href="{% static 'manifest.json' %}">
+<meta name="theme-color" content="#0a4d9c">
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Montserrat:wght@700;800;900&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+:root{
+  --blue:#0a65c7;
+  --navy:#06285c;
+  --navy2:#073c80;
+  --cyan:#35c7ff;
+  --text:#142640;
+  --muted:#536780;
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%}
+body{
+  font-family:'Manrope',sans-serif;
+  color:var(--text);
+  overflow:hidden;
+  background:#d9edf9;
+}
+
+/* ============================================================
+   FULL SCREEN SCENE
+============================================================ */
+.login-page{
+  position:relative;
+  width:100vw;
+  height:100vh;
+  min-height:720px;
+  overflow:hidden;
+  background:
+    linear-gradient(90deg,
+      rgba(230,245,255,.15) 0%,
+      rgba(220,238,252,.12) 48%,
+      rgba(200,230,248,.55) 68%,
+      rgba(185,222,245,.95) 100%),
+    linear-gradient(180deg,#e8f4fc 0%,#d4ebf8 45%,#c2e0f4 78%,#b5d8f0 100%);
+}
+
+/*
+  Building photo blended into page sky — soft edge fades on all sides
+  so it does not look like a separate cutout.
+*/
+.scene-building{
+  position:absolute;
+  z-index:1;
+  left:-2%;
+  top:88px;
+  bottom:90px;
+  width:72%;
+  background:
+    url("{% static 'img/login-building.png' %}")
+    38% 78% / 96% auto no-repeat;
+  /* multi-edge feather: right + top + bottom */
+  -webkit-mask-image:
+    linear-gradient(to right,
+      #000 0%,
+      #000 62%,
+      rgba(0,0,0,.92) 72%,
+      rgba(0,0,0,.55) 82%,
+      rgba(0,0,0,.18) 92%,
+      transparent 100%),
+    linear-gradient(to bottom,
+      transparent 0%,
+      rgba(0,0,0,.35) 4%,
+      #000 12%,
+      #000 78%,
+      rgba(0,0,0,.55) 90%,
+      transparent 100%);
+  mask-image:
+    linear-gradient(to right,
+      #000 0%,
+      #000 62%,
+      rgba(0,0,0,.92) 72%,
+      rgba(0,0,0,.55) 82%,
+      rgba(0,0,0,.18) 92%,
+      transparent 100%),
+    linear-gradient(to bottom,
+      transparent 0%,
+      rgba(0,0,0,.35) 4%,
+      #000 12%,
+      #000 78%,
+      rgba(0,0,0,.55) 90%,
+      transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+  /* slight cool tint so photo sky matches page */
+  filter: saturate(1.05) contrast(1.02) brightness(1.03);
+}
+
+/* colour-match overlays: sky, right fade, ground haze */
+.scene-building::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  background:
+    /* top sky wash into page blue */
+    linear-gradient(to bottom,
+      rgba(210,235,250,.72) 0%,
+      rgba(220,240,252,.35) 8%,
+      rgba(230,245,255,.08) 18%,
+      transparent 32%),
+    /* right edge dissolve into page */
+    linear-gradient(to right,
+      transparent 0%,
+      transparent 58%,
+      rgba(200,230,248,.18) 70%,
+      rgba(195,228,247,.55) 82%,
+      rgba(190,225,246,.88) 100%),
+    /* bottom ground haze into footer blue */
+    linear-gradient(to top,
+      rgba(180,215,240,.55) 0%,
+      rgba(200,228,245,.22) 12%,
+      transparent 28%),
+    /* soft left/overall air */
+    radial-gradient(ellipse at 30% 40%, rgba(255,255,255,.12), transparent 55%);
+}
+
+/* second layer for extra blend / vignette */
+.scene-building::after{
+  content:"";
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  background:
+    linear-gradient(115deg,
+      transparent 40%,
+      rgba(180,220,245,.15) 70%,
+      rgba(170,215,242,.45) 100%);
+  mix-blend-mode: soft-light;
+  opacity:.85;
+}
+
+/* atmospheric cloud glow across BOTH photo and right side */
+.sky-overlay{
+  position:absolute;
+  z-index:2;
+  inset:0;
+  pointer-events:none;
+  background:
+    radial-gradient(ellipse at 18% 18%,rgba(255,255,255,.42),transparent 28%),
+    radial-gradient(ellipse at 48% 32%,rgba(255,255,255,.22),transparent 26%),
+    radial-gradient(ellipse at 72% 20%,rgba(200,230,255,.18),transparent 30%),
+    linear-gradient(to right,
+      transparent 0%,
+      transparent 55%,
+      rgba(210,235,250,.25) 75%,
+      rgba(200,230,248,.55) 100%),
+    linear-gradient(to bottom,
+      rgba(220,240,252,.35) 0%,
+      transparent 18%,
+      transparent 75%,
+      rgba(190,220,240,.2) 100%);
+}
+
+.tech-lines{
+  position:absolute;
+  z-index:3;
+  right:-110px;
+  top:-170px;
+  width:720px;
+  height:850px;
+  transform:rotate(-5deg);
+  pointer-events:none;
+  background:
+    repeating-linear-gradient(137deg,
+      transparent 0,
+      transparent 76px,
+      rgba(25,123,204,.055) 76px,
+      rgba(25,123,204,.055) 128px);
+}
+
+.dots{
+  position:absolute;
+  z-index:4;
+  top:115px;
+  right:27%;
+  width:300px;
+  height:230px;
+  opacity:.22;
+  pointer-events:none;
+  background-image:radial-gradient(rgba(0,104,200,.58) 1px,transparent 1px);
+  background-size:9px 9px;
+  -webkit-mask-image:radial-gradient(ellipse,black,transparent 72%);
+  mask-image:radial-gradient(ellipse,black,transparent 72%);
+}
+
+/* ============================================================
+   HEADER
+============================================================ */
+.brand-header{
+  position:absolute;
+  z-index:20;
+  top:0;
+  left:0;
+  width:100%;
+  height:132px;
+  display:flex;
+  align-items:center;
+  padding:16px clamp(42px,5vw,90px);
+}
+
+.logo-group{
+  display:flex;
+  align-items:center;
+  gap:18px;
+  flex-shrink:0;
+}
+
+.gcaa-logo{
+  height:60px;
+  width:auto;
+  max-width:305px;
+  object-fit:contain;
+}
+
+.uuds-logo{
+  height:72px;
+  width:auto;
+  object-fit:contain;
+}
+
+.logo-divider{
+  width:1px;
+  height:61px;
+  background:rgba(58,88,119,.36);
+}
+
+.portal-brand{
+  flex:1;
+  text-align:center;
+  padding-right:8%;
+}
+
+.portal-title{
+  font-family:'Montserrat',system-ui,sans-serif;
+  font-size:clamp(36px,3.6vw,58px);
+  line-height:1;
+  font-weight:900;
+  letter-spacing:0.5px;
+  color:#0a4d9c;
+  text-transform:uppercase;
+  text-shadow:0 2px 18px rgba(10,77,156,.12);
+}
+
+.portal-department{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:18px;
+  margin-top:13px;
+}
+
+.portal-department::before,
+.portal-department::after{
+  content:"";
+  width:70px;
+  height:2px;
+  background:linear-gradient(90deg,transparent,#0a58b0);
+}
+.portal-department::after{
+  background:linear-gradient(90deg,#0a58b0,transparent);
+}
+
+.portal-department span{
+  font-size:clamp(12px,1.2vw,18px);
+  font-weight:600;
+  letter-spacing:7px;
+  color:#173a65;
+  white-space:nowrap;
+}
+
+.aircraft-radar{
+  position:absolute;
+  z-index:15;
+  top:25px;
+  right:5.5%;
+  width:175px;
+  height:175px;
+  border-radius:50%;
+  pointer-events:none;
+}
+.radar-ring,
+.radar-ring::before,
+.radar-ring::after{
+  position:absolute;
+  content:"";
+  border-radius:50%;
+  border:1px solid rgba(19,117,199,.22);
+  inset:0;
+}
+.radar-ring::before{inset:24px}
+.radar-ring::after{inset:50px}
+.radar-sweep{
+  position:absolute;
+  inset:0;
+  border-radius:50%;
+  background:
+    conic-gradient(
+      from 0deg,
+      rgba(44,183,255,.0) 0deg,
+      rgba(44,183,255,.0) 300deg,
+      rgba(44,183,255,.17) 338deg,
+      rgba(44,183,255,.55) 358deg,
+      rgba(44,183,255,.0) 360deg
+    );
+  animation:radarSweep 5s linear infinite;
+}
+.aircraft-orbit{
+  position:absolute;
+  inset:0;
+  border-radius:50%;
+  animation:planeOrbit 8s linear infinite;
+}
+.aircraft-orbit i{
+  position:absolute;
+  left:50%;
+  top:-2px;
+  color:#0b65b8;
+  font-size:35px;
+  transform:translateX(-50%) rotate(90deg);
+  filter:drop-shadow(0 3px 5px rgba(4,79,149,.22));
+}
+.radar-core{
+  position:absolute;
+  left:50%;
+  top:50%;
+  width:8px;
+  height:8px;
+  transform:translate(-50%,-50%);
+  border-radius:50%;
+  background:#fff;
+  box-shadow:
+    0 0 10px #fff,
+    0 0 22px #45d7ff;
+}
+.flight-path{
+  position:absolute;
+  z-index:14;
+  top:52px;
+  right:14.5%;
+  width:225px;
+  height:115px;
+  border-bottom:2px dashed rgba(255,255,255,.78);
+  border-radius:50%;
+  transform:rotate(-13deg);
+  opacity:.9;
+}
+.flight-path::after{
+  content:"";
+  position:absolute;
+  right:55%;
+  bottom:-4px;
+  width:7px;
+  height:7px;
+  border-radius:50%;
+  background:#fff;
+  box-shadow:0 0 12px #fff,0 0 22px #38d9ff;
+  animation:pathPulse 2.2s ease-in-out infinite;
+}
+@keyframes radarSweep{
+  to{transform:rotate(360deg)}
+}
+@keyframes planeOrbit{
+  to{transform:rotate(360deg)}
+}
+@keyframes pathPulse{
+  0%,100%{opacity:.3;transform:scale(.7)}
+  50%{opacity:1;transform:scale(1.35)}
+}
+
+/* ============================================================
+   LOGIN CARD
+============================================================ */
+.login-wrapper{
+  position:absolute;
+  z-index:40;
+  top:50%;
+  right:clamp(42px,4.5vw,82px);
+  width:clamp(430px,30.5vw,515px);
+  transform:translateY(-47%);
+}
+
+.login-card{
+  width:100%;
+  padding:35px 42px 28px;
+  border-radius:24px;
+  border:1px solid rgba(255,255,255,.95);
+  background:rgba(255,255,255,.92);
+  backdrop-filter:blur(18px);
+  -webkit-backdrop-filter:blur(18px);
+  box-shadow:
+    0 28px 66px rgba(18,71,116,.16),
+    inset 0 1px 0 rgba(255,255,255,.96);
+}
+
+.login-heading{
+  text-align:center;
+  margin-bottom:28px;
+}
+
+.welcome-title{
+  font-family:'Calibri', 'Segoe UI', Candara, system-ui, sans-serif;
+  color:#0645a0;
+  font-size:clamp(36px,2.8vw,46px);
+  line-height:1.15;
+  font-weight:700;
+  letter-spacing:-0.4px;
+  margin-bottom:6px;
+}
+
+.login-heading p{
+  color:#354960;
+  font-size:14px;
+  font-weight:500;
+}
+
+.heading-line{
+  position:relative;
+  width:180px;
+  height:4px;
+  margin:18px auto 0;
+  border-radius:999px;
+  overflow:visible;
+  background:linear-gradient(90deg,#0a59d8,#18b8ff,#56f2ff,#0a59d8);
+  background-size:300% 100%;
+  animation:lineShift 3.2s linear infinite;
+  box-shadow:
+    0 0 8px rgba(28,165,255,.75),
+    0 0 18px rgba(51,216,255,.38);
+}
+.heading-line::after{
+  content:"";
+  position:absolute;
+  top:50%;
+  left:0;
+  width:10px;
+  height:10px;
+  border-radius:50%;
+  transform:translateY(-50%);
+  background:#fff;
+  box-shadow:
+    0 0 8px #fff,
+    0 0 16px #48dfff,
+    0 0 26px #168fff;
+  animation:lineSpark 2.4s ease-in-out infinite;
+}
+@keyframes lineShift{
+  from{background-position:0% 50%}
+  to{background-position:300% 50%}
+}
+@keyframes lineSpark{
+  0%{left:0;opacity:.35;transform:translateY(-50%) scale(.7)}
+  50%{opacity:1;transform:translateY(-50%) scale(1.25)}
+  100%{left:calc(100% - 10px);opacity:.35;transform:translateY(-50%) scale(.7)}
+}
+
+.login-error{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  margin-bottom:17px;
+  padding:10px 12px;
+  border:1px solid #ffc5cb;
+  border-radius:8px;
+  background:#fff0f2;
+  color:#b42331;
+  font-size:12px;
+}
+
+.form-group{margin-bottom:20px}
+
+.form-label{
+  display:block;
+  margin-bottom:8px;
+  font-size:13px;
+  font-weight:700;
+  color:#14243d;
+}
+
+.input-wrap{position:relative}
+
+.input-icon{
+  position:absolute;
+  z-index:2;
+  left:18px;
+  top:50%;
+  transform:translateY(-50%);
+  color:#445e7a;
+  font-size:19px;
+  pointer-events:none;
+}
+
+.login-input{
+  width:100%;
+  height:58px;
+  padding:0 52px;
+  border:1.5px solid #8ec6ef;
+  border-radius:9px;
+  outline:none;
+  background:linear-gradient(90deg,#edf5ff,#f8fbff);
+  color:#13223a;
+  font:500 15px 'Manrope',sans-serif;
+  transition:.2s;
+}
+
+.login-input:focus{
+  background:#fff;
+  border-color:#0788ea;
+  box-shadow:0 0 0 4px rgba(0,137,235,.11);
+}
+
+.password-toggle{
+  position:absolute;
+  z-index:3;
+  right:13px;
+  top:50%;
+  transform:translateY(-50%);
+  width:38px;
+  height:38px;
+  border:0;
+  background:transparent;
+  color:#39536e;
+  font-size:20px;
+  cursor:pointer;
+}
+
+.form-options{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:18px;
+  margin:5px 0 25px;
+}
+
+.remember-wrap{
+  display:flex;
+  align-items:center;
+  gap:9px;
+  color:#465b74;
+  font-size:12px;
+  font-weight:500;
+  cursor:pointer;
+}
+
+.remember-wrap input{
+  appearance:none;
+  -webkit-appearance:none;
+  width:18px;
+  height:18px;
+  border:1.5px solid #7791aa;
+  border-radius:4px;
+  background:#fff;
+  position:relative;
+  cursor:pointer;
+}
+
+.remember-wrap input:checked{
+  background:#086bd4;
+  border-color:#086bd4;
+}
+
+.remember-wrap input:checked::after{
+  content:"";
+  position:absolute;
+  left:5px;
+  top:2px;
+  width:5px;
+  height:9px;
+  border:solid #fff;
+  border-width:0 2px 2px 0;
+  transform:rotate(45deg);
+}
+
+.forgot-link{
+  color:#075fc1;
+  text-decoration:none;
+  font-size:12px;
+  font-weight:600;
+}
+
+.forgot-link:hover{text-decoration:underline}
+
+.login-button{
+  width:100%;
+  height:65px;
+  border:0;
+  border-radius:10px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:15px;
+  cursor:pointer;
+  color:#fff;
+  background:linear-gradient(100deg,#078fe8,#0757d1 48%,#063ca4);
+  box-shadow:0 11px 26px rgba(0,74,190,.28),0 0 17px rgba(29,175,255,.17);
+  font:700 18px 'Manrope',sans-serif;
+  transition:.2s;
+}
+
+.login-button:hover{
+  transform:translateY(-2px);
+  box-shadow:0 15px 32px rgba(0,65,177,.35),0 0 24px rgba(26,184,255,.27);
+}
+
+.login-button .arrow{font-size:24px;font-weight:400}
+.login-button.is-loading{
+  pointer-events:none;
+  opacity:0.92;
+  cursor:wait;
+  background:linear-gradient(100deg,#0678c4,#054cb8 48%,#05348f);
+  box-shadow:0 8px 20px rgba(0,74,190,.22);
+}
+.login-spinner{
+  width:20px;
+  height:20px;
+  border:2.5px solid rgba(255,255,255,.35);
+  border-top-color:#ffffff;
+  border-radius:50%;
+  display:inline-block;
+  animation:loginBtnSpin 0.75s linear infinite;
+  flex-shrink:0;
+}
+@keyframes loginBtnSpin{
+  to{transform:rotate(360deg)}
+}
+
+.security-line{
+  height:1px;
+  margin:28px 0 19px;
+  background:linear-gradient(90deg,transparent,#bdcfde,transparent);
+}
+
+.security-note{
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  gap:10px;
+  color:#40566f;
+  font-size:11px;
+  font-weight:500;
+}
+.security-note i{color:#0871d7;font-size:20px}
+
+/* ============================================================
+   FOOTER — horizontal icons + lighter blue (match reference)
+============================================================ */
+.quality-footer{
+  position:absolute;
+  z-index:60;
+  left:0;
+  bottom:0;
+  width:100%;
+  height:96px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  padding:10px 28px 10px 22px;
+  background:
+    radial-gradient(circle at 20% -40%,rgba(56,180,255,.35),transparent 42%),
+    linear-gradient(105deg,#1a6ec4 0%,#2a86db 38%,#1f74c9 72%,#1868bc 100%);
+  box-shadow:
+    0 -10px 28px rgba(20,90,160,.18),
+    inset 0 1px 0 rgba(255,255,255,.18);
+  overflow:hidden;
+}
+
+.quality-footer::before{
+  content:"";
+  position:absolute;
+  left:0;
+  right:0;
+  top:0;
+  height:2px;
+  background:linear-gradient(90deg,transparent,#7ad4ff 12%,#b8ecff 48%,#5ec4f5 86%,transparent);
+  box-shadow:0 0 12px rgba(120,210,255,.55);
+}
+
+/* soft cross / diagonal lines near address (reference look) */
+.quality-footer::after{
+  content:"";
+  position:absolute;
+  right:0;
+  top:0;
+  bottom:0;
+  width:280px;
+  pointer-events:none;
+  background:
+    linear-gradient(135deg, transparent 46%, rgba(255,255,255,.14) 48%, transparent 50%),
+    linear-gradient(45deg, transparent 46%, rgba(255,255,255,.10) 48%, transparent 50%);
+  opacity:.9;
+}
+
+.footer-items{
+  display:flex;
+  align-items:center;
+  flex:1;
+  min-width:0;
+  gap:2px;
+}
+
+.footer-item{
+  position:relative;
+  height:auto;
+  display:flex;
+  flex-direction:row;
+  align-items:center;
+  justify-content:flex-start;
+  gap:10px;
+  min-width:0;
+  flex:1 1 0;
+  padding:6px 8px;
+}
+
+.footer-item:not(:last-child)::after{
+  content:"";
+  position:absolute;
+  right:0;
+  top:18%;
+  bottom:18%;
+  width:1px;
+  background:linear-gradient(to bottom,transparent,rgba(255,255,255,.28),transparent);
+}
+
+.footer-icon{
+  width:42px;
+  height:42px;
+  flex:0 0 42px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  border-radius:50%;
+  border:2px solid rgba(255,255,255,.55);
+  background:rgba(255,255,255,.14);
+  font-size:18px;
+  color:#fff;
+  box-shadow:
+    0 4px 12px rgba(0,0,0,.15),
+    inset 0 1px 0 rgba(255,255,255,.25),
+    0 0 14px currentColor;
+  transition:transform .25s ease,filter .25s ease,box-shadow .25s ease;
+}
+.footer-item:hover .footer-icon{
+  transform:translateY(-2px) scale(1.08);
+  filter:brightness(1.12);
+  box-shadow:
+    0 6px 16px rgba(0,0,0,.18),
+    0 0 18px currentColor;
+}
+
+.fi-blue{color:#7ecbff; background:rgba(56,160,255,.28); border-color:rgba(140,210,255,.7)}
+.fi-green{color:#6ef0b8; background:rgba(40,200,140,.28); border-color:rgba(120,235,180,.7)}
+.fi-yellow{color:#ffd24d; background:rgba(255,180,30,.28); border-color:rgba(255,210,80,.75)}
+.fi-purple{color:#c9a8ff; background:rgba(140,90,230,.28); border-color:rgba(190,150,255,.7)}
+.fi-cyan{color:#6eecff; background:rgba(40,200,230,.28); border-color:rgba(120,230,255,.75)}
+.fi-teal{color:#5eead4; background:rgba(20,184,166,.30); border-color:rgba(94,234,212,.75)}
+
+.footer-label{
+  color:#f7fbff;
+  font-family:'Manrope',sans-serif;
+  font-size:10.5px;
+  line-height:1.25;
+  font-weight:700;
+  text-align:left;
+  letter-spacing:.2px;
+  text-transform:uppercase;
+  white-space:normal;
+}
+
+.footer-location{
+  position:relative;
+  z-index:2;
+  height:auto;
+  min-width:200px;
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+  gap:12px;
+  padding:10px 18px 10px 16px;
+  margin-left:10px;
+  color:#fff;
+  border-radius:14px;
+  background:rgba(255,255,255,.12);
+  border:1px solid rgba(255,255,255,.28);
+  box-shadow:
+    0 4px 16px rgba(0,40,90,.18),
+    inset 0 1px 0 rgba(255,255,255,.2);
+  /* crossing border accent */
+  outline:1px solid rgba(255,255,255,.12);
+  outline-offset:4px;
+}
+
+.footer-location i{
+  color:#e8f6ff;
+  font-size:22px;
+  flex-shrink:0;
+}
+
+.location-main{font-size:12.5px;font-weight:700;letter-spacing:.2px}
+.location-sub{margin-top:2px;color:#d6e9f8;font-size:10.5px;font-weight:500}
+
+/* ============================================================
+   SHORTER DESKTOP SCREENS
+============================================================ */
+@media(max-height:850px){
+  .login-page{min-height:650px}
+  .brand-header{height:108px;padding-top:10px;padding-bottom:10px}
+  .gcaa-logo{height:47px}
+  .uuds-logo{height:56px}
+  .logo-divider{height:47px}
+  .portal-title{font-size:clamp(35px,3.45vw,52px)}
+  .portal-department{margin-top:7px}
+  .portal-department span{font-size:12px;letter-spacing:5.5px}
+
+  .scene-building{top:100px;bottom:100px}
+
+  .login-wrapper{
+    width:clamp(395px,29vw,465px);
+    transform:translateY(-44%);
+  }
+  .login-card{padding:24px 34px 21px}
+  .welcome-title{font-size:34px}
+  .login-heading{margin-bottom:19px}
+  .heading-line{margin-top:12px}
+  .form-group{margin-bottom:15px}
+  .login-input{height:50px}
+  .form-options{margin-bottom:17px}
+  .login-button{height:54px;font-size:16px}
+  .security-line{margin:19px 0 14px}
+
+  .quality-footer{height:88px}
+  .footer-item{gap:8px}
+  .footer-icon{width:36px;height:36px;flex:0 0 36px;font-size:15px}
+  .footer-label{font-size:9px}
+}
+
+/* ============================================================
+   RESPONSIVE
+============================================================ */
+@media(max-width:1250px){
+  body{overflow:auto}
+  .login-page{
+    height:auto;
+    min-height:100vh;
+    overflow:visible;
+    display:flex;
+    flex-direction:column;
+  }
+
+  .brand-header{
+    position:relative;
+    height:auto;
+    min-height:112px;
+    padding:18px 24px;
+  }
+
+  .gcaa-logo{height:43px;max-width:205px}
+  .uuds-logo{height:51px}
+  .logo-divider{height:42px}
+  .portal-brand{padding-right:0}
+  .portal-title{font-size:33px}
+  .portal-department span{font-size:10px;letter-spacing:3.5px}
+  .aircraft-radar,.flight-path{display:none}
+
+  .scene-building{
+    position:relative;
+    top:auto;
+    bottom:auto;
+    width:100%;
+    height:500px;
+    -webkit-mask-image:none;
+    mask-image:none;
+  }
+
+  .login-wrapper{
+    position:relative;
+    top:auto;
+    right:auto;
+    transform:none;
+    width:min(475px,92%);
+    margin:42px auto;
+  }
+
+  .quality-footer{
+    position:relative;
+    height:auto;
+    min-height:auto;
+    flex-wrap:wrap;
+    padding:16px 14px;
+    gap:12px;
+  }
+  .footer-items{
+    flex-wrap:wrap;
+    width:100%;
+  }
+  .footer-item{
+    flex:1 1 40%;
+    min-width:140px;
+  }
+  .footer-location{
+    width:100%;
+    margin-left:0;
+    justify-content:center;
+  }
+}
+
+@media(max-width:700px){
+  .brand-header{
+    flex-wrap:wrap;
+    justify-content:center;
+    gap:10px;
+    padding:14px 14px 18px;
+  }
+
+  .logo-group{width:100%;justify-content:center}
+  .gcaa-logo{max-width:165px;height:34px}
+  .uuds-logo{height:41px}
+  .logo-divider{height:34px}
+  .portal-brand{width:100%;flex:none}
+  .portal-title{font-size:31px}
+  .portal-department{gap:8px}
+  .portal-department::before,.portal-department::after{width:28px}
+  .portal-department span{font-size:9px;letter-spacing:2.7px}
+
+  .scene-building{height:390px;background-size:cover}
+
+  .login-card{padding:28px 23px 23px;border-radius:18px}
+  .welcome-title{font-size:30px}
+  .login-heading p{font-size:12px}
+  .login-input{height:54px}
+  .remember-wrap,.forgot-link{font-size:10px}
+  .login-button{height:57px;font-size:16px}
+  .security-note{font-size:9px}
+
+  .quality-footer{flex-direction:column;align-items:stretch}
+  .footer-items{flex-direction:column}
+  .footer-item{flex:1 1 auto;min-width:0;border-bottom:1px solid rgba(255,255,255,.08);padding:10px 8px}
+  .footer-item::after{display:none}
+  .footer-location{outline:none;border-radius:12px}
+}
+</style>
+</head>
+
+<body>
+<div class="login-page">
+  <div class="scene-building"></div>
+  <div class="sky-overlay"></div>
+  <div class="tech-lines"></div>
+  <div class="dots"></div>
+
+  <header class="brand-header">
+    <div class="logo-group">
+      <img src="{% static 'img/logo-gcaa.png' %}" alt="General Civil Aviation Authority" class="gcaa-logo">
+      <div class="logo-divider"></div>
+      <img src="{% static 'img/logo-uuds.png' %}" alt="UUDS Aero DWC" class="uuds-logo">
+    </div>
+
+    <div class="portal-brand">
+      <div class="portal-title">UUDS QMS PORTAL</div>
+      <div class="portal-department"><span>QUALITY DEPARTMENT</span></div>
+    </div>
+  </header>
+
+  <div class="flight-path"></div>
+
+  <div class="aircraft-radar" aria-hidden="true">
+    <div class="radar-ring"></div>
+    <div class="radar-sweep"></div>
+    <div class="radar-core"></div>
+    <div class="aircraft-orbit">
+      <i class="bi bi-airplane-fill"></i>
+    </div>
+  </div>
+
+  <section class="login-wrapper">
+    <div class="login-card">
+      <div class="login-heading">
+        <div class="welcome-title">Welcome Back</div>
+        <p>Sign in to access UUDS QMS Portal</p>
+        <div class="heading-line"></div>
+      </div>
+
+      <form method="post" id="loginForm">
+        {% csrf_token %}
+
+        {% if form.errors %}
+        <div class="login-error">
+          <i class="bi bi-exclamation-circle-fill"></i>
+          <span>Invalid username or password.</span>
+        </div>
+        {% endif %}
+
+        <div class="form-group">
+          <label class="form-label" for="usernameField">Username</label>
+          <div class="input-wrap">
+            <i class="bi bi-person input-icon"></i>
+            <input type="text"
+                   name="username"
+                   id="usernameField"
+                   class="login-input"
+                   placeholder="Enter your username"
+                   autocomplete="username"
+                   required
+                   autofocus>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="passwordField">Password</label>
+          <div class="input-wrap">
+            <i class="bi bi-lock input-icon"></i>
+            <input type="password"
+                   name="password"
+                   id="passwordField"
+                   class="login-input"
+                   placeholder="Enter your password"
+                   autocomplete="current-password"
+                   required>
+
+            <button type="button"
+                    class="password-toggle"
+                    onclick="togglePassword()"
+                    aria-label="Show or hide password"
+                    tabindex="-1">
+              <i class="bi bi-eye" id="eyeIcon"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="form-options">
+          <label class="remember-wrap">
+            <input type="checkbox" name="remember" id="remember">
+            <span>Remember me</span>
+          </label>
+
+          <a href="#" class="forgot-link">Forgot Password?</a>
+        </div>
+
+        <button type="submit" class="login-button" id="loginBtn">
+          <i class="bi bi-lock"></i>
+          <span>Login</span>
+          <span class="arrow">→</span>
+        </button>
+      </form>
+
+      <div class="security-line"></div>
+
+      <div class="security-note">
+        <i class="bi bi-shield-check"></i>
+        <span>Secure access &nbsp;&nbsp;|&nbsp;&nbsp; Authorized personnel only</span>
+      </div>
+    </div>
+  </section>
+
+  <footer class="quality-footer">
+    <div class="footer-items">
+      <div class="footer-item">
+        <div class="footer-icon fi-blue"><i class="bi bi-shield-check"></i></div>
+        <div class="footer-label">Quality<br>Assurance</div>
+      </div>
+      <div class="footer-item">
+        <div class="footer-icon fi-green"><i class="bi bi-clipboard-check"></i></div>
+        <div class="footer-label">Compliance<br>Management</div>
+      </div>
+      <div class="footer-item">
+        <div class="footer-icon fi-yellow"><i class="bi bi-graph-up-arrow"></i></div>
+        <div class="footer-label">Performance<br>Monitoring</div>
+      </div>
+      <div class="footer-item">
+        <div class="footer-icon fi-purple"><i class="bi bi-people-fill"></i></div>
+        <div class="footer-label">Continuous<br>Improvement</div>
+      </div>
+      <div class="footer-item">
+        <div class="footer-icon fi-blue"><i class="bi bi-clipboard2-check"></i></div>
+        <div class="footer-label">Audit<br>Management</div>
+      </div>
+      <div class="footer-item">
+        <div class="footer-icon fi-cyan"><i class="bi bi-database-fill-lock"></i></div>
+        <div class="footer-label">Risk<br>Control</div>
+      </div>
+      <div class="footer-item">
+        <div class="footer-icon fi-blue"><i class="bi bi-handshake"></i></div>
+        <div class="footer-label">Supplier<br>Development</div>
+      </div>
+      <div class="footer-item">
+        <div class="footer-icon fi-teal"><i class="bi bi-globe2"></i></div>
+        <div class="footer-label">Safety &amp;<br>Sustainability</div>
+      </div>
+    </div>
+
+    <div class="footer-location">
+      <i class="bi bi-geo-alt-fill"></i>
+      <div>
+        <div class="location-main">UUDS Aero DWC</div>
+        <div class="location-sub">Dubai World Central</div>
+      </div>
+    </div>
+  </footer>
+</div>
+
+<script>
+function togglePassword(){
+  const field=document.getElementById('passwordField');
+  const icon=document.getElementById('eyeIcon');
+
+  if(field.type==='password'){
+    field.type='text';
+    icon.classList.remove('bi-eye');
+    icon.classList.add('bi-eye-slash');
+  }else{
+    field.type='password';
+    icon.classList.remove('bi-eye-slash');
+    icon.classList.add('bi-eye');
+  }
+}
+
+document.addEventListener('DOMContentLoaded', function(){
+  const loginForm = document.getElementById('loginForm');
+  const loginBtn = document.getElementById('loginBtn');
+
+  if (loginForm && loginBtn) {
+    loginForm.addEventListener('submit', function(){
+      loginBtn.classList.add('is-loading');
+      loginBtn.innerHTML = `
+        <span class="login-spinner" aria-hidden="true"></span>
+        <span>Logging you in, please wait...</span>
+      `;
+    });
+  }
+});
+</script>
+</body>
+</html>

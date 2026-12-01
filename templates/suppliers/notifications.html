@@ -1,0 +1,1094 @@
+{% extends "base.html" %}
+{% block title %}Alerts & Notifications{% endblock %}
+{% block topbar_theme %}theme-alerts{% endblock %}
+{% block page_header %}
+<h1><i class="bi bi-bell text-primary"></i> Alerts &amp; Notifications</h1>
+<div class="sub">From Quality@uuds.ae · Copy to clipboard or open Outlook draft · Automated surveillance alerts</div>
+{% endblock %}
+{% block content %}
+{% csrf_token %}
+
+
+
+<style>
+.alerts-no-page-scroll{}
+html:has(.alerts-page), body:has(.alerts-page){overflow:hidden!important;height:100%}
+.main-content:has(.alerts-page), .content-area:has(.alerts-page){overflow:hidden!important;max-height:100vh}
+.alerts-page{overflow:hidden!important;max-height:calc(100vh - 100px);display:flex;flex-direction:column;
+--red:#ef3340;--red-soft:#fff0f1;--orange:#f57c00;--orange-soft:#fff4e9;--amber:#ffb000;--amber-soft:#fff8e7;--muted:#64748b;--line:#e5ebf2;font-size:14px}
+.alerts-page .stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:16px}
+.alerts-page .stat-card{position:relative;background:#fff;border-radius:16px;box-shadow:0 8px 25px rgba(18,45,75,.08);border:1px solid #e8edf3;min-height:88px;padding:16px 18px;display:flex;align-items:center;gap:14px;overflow:hidden;transition:.22s ease}
+.alerts-page .stat-card:hover{transform:translateY(-3px);box-shadow:0 12px 28px rgba(18,45,75,.12)}
+.alerts-page .stat-card::before{content:"";position:absolute;top:0;left:0;right:0;height:4px;background:var(--accent)}
+.alerts-page .stat-icon{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;font-size:20px;background:var(--soft);color:var(--accent);flex-shrink:0}
+.alerts-page .stat-number{font-size:24px;font-weight:800;line-height:1;margin-bottom:4px;color:#14213d}
+.alerts-page .stat-label{font-size:12.5px;color:var(--muted);font-weight:600}
+.alerts-page .stat-expiring{--accent:var(--amber);--soft:var(--amber-soft)}
+.alerts-page .stat-critical{--accent:var(--red);--soft:var(--red-soft)}
+.alerts-page .stat-enhanced{--accent:var(--orange);--soft:var(--orange-soft)}
+.alerts-page .stat-approval{--accent:#1674ed;--soft:#edf4ff}
+
+.alerts-page .filterbar{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:16px;flex-wrap:wrap}
+.alerts-page .filter-tabs{background:#fff;border-radius:12px;padding:4px;border:1px solid #dfe7ef;box-shadow:0 4px 12px rgba(0,0,0,.04);display:flex;gap:2px;flex-wrap:wrap}
+.alerts-page .filter-tab{border:0;background:transparent;color:#45556f;padding:8px 14px;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;text-decoration:none}
+.alerts-page .filter-tab:hover{color:#0d6efd}
+.alerts-page .filter-tab.active{background:linear-gradient(135deg,#144da6,#0868cf);color:#fff}
+.alerts-page .filter-controls{display:flex;gap:10px;flex-wrap:wrap}
+.alerts-page .search-box{width:260px;height:38px;background:#fff;border:1px solid #dfe7ef;border-radius:10px;display:flex;align-items:center;overflow:hidden}
+.alerts-page .search-box input{flex:1;border:0;outline:0;padding:0 12px;height:100%;font:inherit;color:#14213d;background:transparent}
+.alerts-page .search-box i{padding:0 12px;color:#64748b}
+.alerts-page .sort-box{height:38px;border:1px solid #dfe7ef;border-radius:10px;background:#fff;color:#42516a;padding:0 12px;font-weight:600;font-size:13px}
+
+.alerts-page .panel-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:stretch;flex:1;min-height:0;overflow:hidden}
+.alerts-page .panel-column{display:grid;gap:10px;grid-auto-rows:1fr;min-height:0;overflow:hidden}
+.alerts-page .panel{background:#fff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;box-shadow:0 6px 18px rgba(18,45,75,.07);transition:.22s ease;display:flex;flex-direction:column;min-height:0;height:100%}
+.alerts-page .panel:hover{box-shadow:0 12px 30px rgba(18,45,75,.11)}
+.alerts-page .panel-head{min-height:48px;padding:0 14px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);font-size:13px;font-weight:800}
+.alerts-page .panel-title{display:flex;align-items:center;gap:8px}
+.alerts-page .panel-title.expiring i{color:var(--amber)}
+.alerts-page .panel-title.critical i{color:var(--red)}
+.alerts-page .panel-title.enhanced i{color:var(--orange)}
+.alerts-page .panel-title.approval i{color:#146df0}
+.alerts-page .count-badge{min-width:26px;height:24px;padding:0 9px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:800}
+.alerts-page .count-red{color:var(--red);background:var(--red-soft)}
+.alerts-page .count-orange{color:var(--orange);background:var(--orange-soft)}
+.alerts-page .count-amber{color:#c57900;background:var(--amber-soft)}
+.alerts-page .count-blue{color:#0965d2;background:#edf4ff}
+
+.alerts-page .qms-table{width:100%;border-collapse:collapse;margin:0}
+.alerts-page .qms-table thead th{height:38px;padding:0 12px;background:#f8fafc;border-bottom:1px solid var(--line);color:#6b7a91;font-size:10.5px;text-align:left;text-transform:uppercase;letter-spacing:.35px;font-weight:800}
+.alerts-page .qms-table tbody td{height:50px;padding:0 12px;border-bottom:1px solid #eef2f6;font-size:12.5px;color:#253148;vertical-align:middle}
+.alerts-page .qms-table tbody tr:last-child td{border-bottom:0}
+.alerts-page .qms-table tbody tr:hover{background:#fbfdff}
+.alerts-page .asl{font-weight:800;color:#111827}
+.alerts-page .kpi-wrap{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.alerts-page .kpi-value{min-width:48px;height:26px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;padding:0 9px;font-weight:800;color:#fff;font-size:12px}
+.alerts-page .kpi-critical{background:var(--red)}
+.alerts-page .kpi-enhanced{background:var(--orange)}
+.alerts-page .status-label{height:24px;padding:0 8px;border-radius:6px;display:inline-flex;align-items:center;font-size:9.5px;font-weight:800;letter-spacing:.3px}
+.alerts-page .status-critical{color:var(--red);border:1px solid #ffc5c9;background:#fff8f8}
+.alerts-page .status-enhanced{color:var(--orange);border:1px solid #ffd6ad;background:#fffaf5}
+.alerts-page .actions{display:flex;gap:6px}
+.alerts-page .icon-btn{width:32px;height:30px;display:inline-grid;place-items:center;border-radius:7px;border:1px solid #cfd8e3;background:#fff;color:#56667a;cursor:pointer;transition:.18s ease;padding:0}
+.alerts-page .icon-btn:hover{transform:translateY(-1px);box-shadow:0 4px 10px rgba(0,0,0,.08)}
+.alerts-page .icon-btn.mail{background:#096fe8;border-color:#096fe8;color:#fff}
+.alerts-page .panel-footer-link{min-height:40px;border-top:1px solid #edf2f7;display:flex;align-items:center;justify-content:space-between;padding:0 14px;font-size:11.5px;font-weight:700;text-decoration:none}
+.alerts-page .panel-footer-link.red{color:var(--red)}
+.alerts-page .panel-footer-link.orange{color:var(--orange)}
+.alerts-page .panel-footer-link:hover{background:#fafbfc}
+
+.alerts-page .empty-state{min-height:100px;display:grid;place-items:center;text-align:center;padding:20px}
+.alerts-page .empty-icon{width:60px;height:60px;border-radius:18px;display:grid;place-items:center;margin:0 auto 10px;background:#eff5ff;color:#8db5ef;font-size:26px}
+.alerts-page .empty-title{font-size:13px;font-weight:800;color:#1f2b3f}
+.alerts-page .empty-text{margin-top:4px;color:#728097;font-size:11.5px}
+
+.alerts-page .templates-panel{margin-top:14px}
+.alerts-page .templates-head{min-height:54px;padding:0 14px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);flex-wrap:wrap;gap:8px}
+.alerts-page .template-title{font-size:13px;font-weight:800}
+.alerts-page .template-subtitle{margin-top:2px;font-size:10.5px;color:var(--muted)}
+.alerts-page .view-all-btn{border:0;background:linear-gradient(135deg,#115ac0,#0873e6);color:#fff;height:34px;border-radius:8px;padding:0 12px;font-weight:700;cursor:pointer;font-size:12px;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.alerts-page .template-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0}
+.alerts-page .template-item{min-height:64px;padding:12px 14px;display:flex;align-items:center;gap:10px;border-right:1px solid #edf1f5;cursor:pointer;background:transparent;border-top:0;border-bottom:0;border-left:0;width:100%;text-align:left}
+.alerts-page .template-item:last-child{border-right:0}
+.alerts-page .template-item:hover{background:#f9fbfe}
+.alerts-page .template-icon{width:28px;height:28px;border-radius:7px;background:#edf5ff;color:#1470e8;display:grid;place-items:center;flex-shrink:0}
+.alerts-page .template-name{font-size:11px;font-weight:800;color:#1e293b}
+.alerts-page .template-desc{font-size:9.5px;color:#738198;margin-top:2px}
+.alerts-page .template-arrow{margin-left:auto;color:#4b617e;font-size:12px}
+
+.alerts-page .panel-section{display:none}
+.alerts-page .panel-section.is-visible{display:block}
+.alerts-page .panel-grid.show-all .panel-section{display:block}
+
+@media(max-width:1250px){
+  .alerts-page .stat-grid{grid-template-columns:repeat(2,1fr)}
+  .alerts-page .panel-grid{grid-template-columns:1fr}
+  .alerts-page .template-grid{grid-template-columns:repeat(2,1fr)}
+  .alerts-page .template-item{border-bottom:1px solid #edf1f5}
+}
+@media(max-width:700px){
+  .alerts-page .stat-grid{grid-template-columns:1fr}
+  .alerts-page .search-box{width:100%}
+  .alerts-page .template-grid{grid-template-columns:1fr}
+}
+
+.alerts-page .qms-table tbody tr{transition:background .15s ease,box-shadow .15s ease;cursor:default}
+.alerts-page .qms-table tbody tr:hover{background:#eef6ff!important;box-shadow:inset 3px 0 0 #3b82f6}
+.alerts-page .template-item{justify-content:center;text-align:center;flex-direction:column;gap:6px;padding:16px 12px}
+.alerts-page .template-item .template-arrow{margin-left:0}
+.alerts-page .template-icon{margin:0 auto}
+.alerts-page a[title],.alerts-page button[title]{position:relative}
+
+/* Section header fills (not topbar) */
+.alerts-page .panel-head{
+  min-height:48px;padding:0 14px;
+  border-bottom:1px solid transparent !important;
+}
+.alerts-page .panel[data-section="expiring"] .panel-head,
+.alerts-page .panel-section[data-section="expiring"] .panel-head{
+  background: linear-gradient(90deg, #fffbeb 0%, #fef3c7 100%);
+  border-bottom: 1px solid #fde68a !important;
+}
+.alerts-page .panel[data-section="expiring"] .panel-title,
+.alerts-page .panel-section[data-section="expiring"] .panel-title{color:#92400e}
+.alerts-page .panel[data-section="enhanced"] .panel-head,
+.alerts-page .panel-section[data-section="enhanced"] .panel-head{
+  background: linear-gradient(90deg, #fff7ed 0%, #ffedd5 100%);
+  border-bottom: 1px solid #fed7aa !important;
+}
+.alerts-page .panel[data-section="enhanced"] .panel-title,
+.alerts-page .panel-section[data-section="enhanced"] .panel-title{color:#9a3412}
+.alerts-page .panel[data-section="critical"] .panel-head,
+.alerts-page .panel-section[data-section="critical"] .panel-head{
+  background: linear-gradient(90deg, #fef2f2 0%, #fee2e2 100%);
+  border-bottom: 1px solid #fecaca !important;
+}
+.alerts-page .panel[data-section="critical"] .panel-title,
+.alerts-page .panel-section[data-section="critical"] .panel-title{color:#991b1b}
+.alerts-page .panel[data-section="approval"] .panel-head,
+.alerts-page .panel-section[data-section="approval"] .panel-head{
+  background: linear-gradient(90deg, #eff6ff 0%, #dbeafe 100%);
+  border-bottom: 1px solid #bfdbfe !important;
+}
+.alerts-page .panel[data-section="approval"] .panel-title,
+.alerts-page .panel-section[data-section="approval"] .panel-title{color:#1e40af}
+.alerts-page .templates-panel .templates-head{
+  background: linear-gradient(90deg, #f0fdf4 0%, #dcfce7 100%);
+  border-bottom: 1px solid #bbf7d0 !important;
+}
+.alerts-page .templates-panel .template-title{color:#166534}
+
+
+.alerts-page .template-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(160px,1fr));
+  align-items:stretch;
+  gap:0;
+}
+.alerts-page .template-item-wrap{
+  border-right:1px solid #edf1f5;
+  min-height:88px;
+}
+@media(max-width:1100px){
+  .alerts-page .template-grid{grid-template-columns:repeat(2,1fr)}
+}
+
+/* template-edit-visible */
+.alerts-page .template-item-wrap{position:relative !important; min-height:100px !important; padding-bottom:4px; border-right:1px solid #edf1f5}
+.alerts-page .template-item-wrap:last-child{border-right:0}
+.alerts-page .template-edit-btn{
+  display:inline-flex !important;
+  visibility:visible !important;
+  opacity:1 !important;
+  position:absolute !important;
+  bottom:8px !important;
+  right:8px !important;
+  z-index:20 !important;
+  height:30px !important;
+  padding:0 12px !important;
+  border-radius:8px !important;
+  border:1.5px solid #0d6efd !important;
+  background:#eff6ff !important;
+  color:#0d6efd !important;
+  font-size:12px !important;
+  font-weight:700 !important;
+  align-items:center !important;
+  gap:4px !important;
+  cursor:pointer !important;
+}
+.alerts-page .template-edit-btn i{font-size:12px}
+.alerts-page .template-edit-btn::after{content:" Edit"; font-size:11px; font-weight:700}
+
+/* Panel body + footer stick to bottom border */
+.alerts-page .panel{
+  display:flex !important;
+  flex-direction:column !important;
+  min-height:0;
+}
+.alerts-page .panel .table-responsive{
+  flex:1 1 auto;
+  min-height:0;
+  max-height:188px !important;
+  overflow:auto !important;
+}
+.alerts-page .panel .panel-footer-link{
+  flex:0 0 auto !important;
+  margin-top:auto !important;
+  border-top:1px solid #edf2f7 !important;
+  min-height:42px !important;
+  align-items:center !important;
+}
+.alerts-page .panel .empty-state{
+  flex:1;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  min-height:120px;
+}
+
+/* Don't clip Sample Email Templates at bottom */
+.alerts-page{
+  overflow:auto !important;
+  max-height:none !important;
+  height:auto !important;
+  padding-bottom:12px !important;
+}
+html:has(.alerts-page), body:has(.alerts-page){
+  overflow:auto !important;
+  height:auto !important;
+}
+.main-content:has(.alerts-page), .content-area:has(.alerts-page){
+  overflow:auto !important;
+  max-height:none !important;
+}
+.alerts-page .panel-grid{
+  overflow:visible !important;
+  flex:0 0 auto !important;
+  min-height:320px;
+}
+.alerts-page .panel-column{
+  overflow:visible !important;
+  min-height:0;
+}
+.alerts-page .templates-panel{
+  flex:0 0 auto !important;
+  margin-top:12px !important;
+  margin-bottom:8px !important;
+  overflow:visible !important;
+  min-height:140px;
+}
+.alerts-page .template-grid{
+  overflow:visible !important;
+  min-height:110px;
+}
+.alerts-page .template-item-wrap{
+  min-height:110px !important;
+  padding-bottom:36px !important;
+}
+
+
+.alerts-page .template-actions{
+  position:absolute !important;
+  bottom:6px !important;
+  right:8px !important;
+  display:flex !important;
+  flex-direction:column !important;
+  align-items:stretch !important;
+  gap:4px !important;
+  z-index:20 !important;
+}
+.alerts-page .template-del-btn{
+  display:inline-flex !important;
+  align-items:center !important;
+  justify-content:center !important;
+  height:30px !important;
+  padding:0 10px !important;
+  border-radius:8px !important;
+  border:1.5px solid #ef4444 !important;
+  background:#fef2f2 !important;
+  color:#dc2626 !important;
+  font-size:12px !important;
+  font-weight:700 !important;
+  cursor:pointer !important;
+  gap:4px !important;
+}
+.alerts-page .template-del-btn::after{content:" Del"; font-size:11px; font-weight:700}
+.alerts-page .template-del-btn:hover{
+  background:#dc2626 !important; color:#fff !important;
+  box-shadow:0 0 12px rgba(220,38,38,.35);
+}
+#templatesListTable .btn-sm{font-weight:700}
+
+.alerts-page .template-edit-btn,
+.alerts-page .template-del-btn{
+  width:72px !important;
+  justify-content:center !important;
+}
+.alerts-page .template-item-wrap{
+  padding-bottom:72px !important;
+  min-height:130px !important;
+}
+
+/* Template cards — no edit/delete on page; actions only in View All popup */
+.alerts-page .template-item-wrap{
+  position:relative !important;
+  min-height:96px !important;
+  padding-bottom:12px !important;
+  border-right:1px solid #edf1f5;
+}
+.alerts-page .template-edit-btn,
+.alerts-page .template-del-btn,
+.alerts-page .template-actions{display:none !important}
+.alerts-page .template-item{
+  min-height:96px !important;
+  padding:16px 14px !important;
+}
+
+/* Email Templates button (top toolbar) */
+.alerts-page .btn-email-templates{
+  height:38px;
+  padding:0 14px;
+  border-radius:10px;
+  border:1.5px solid #16a34a;
+  background:linear-gradient(135deg,#f0fdf4,#dcfce7);
+  color:#15803d;
+  font-weight:800;
+  font-size:12.5px;
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  cursor:pointer;
+  white-space:nowrap;
+  transition:.15s ease;
+}
+.alerts-page .btn-email-templates:hover{
+  background:#16a34a;
+  color:#fff;
+  box-shadow:0 0 14px rgba(22,163,74,.4);
+  transform:translateY(-1px);
+}
+.alerts-page .filter-controls{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  flex-wrap:wrap;
+}
+
+/* Fit 4 panels on screen — no bottom templates, no page scrollbar */
+html:has(.alerts-page), body:has(.alerts-page){
+  overflow:hidden !important;
+  height:100% !important;
+}
+.main-content:has(.alerts-page){
+  overflow:hidden !important;
+  height:100vh !important;
+  display:flex !important;
+  flex-direction:column !important;
+}
+.content-area:has(.alerts-page){
+  overflow:hidden !important;
+  flex:1 !important;
+  min-height:0 !important;
+  display:flex !important;
+  flex-direction:column !important;
+  padding-bottom:4px !important;
+}
+.alerts-page{
+  overflow:hidden !important;
+  max-height:none !important;
+  height:100% !important;
+  flex:1 !important;
+  min-height:0 !important;
+  display:flex !important;
+  flex-direction:column !important;
+  gap:10px !important;
+  padding-bottom:4px !important;
+}
+.alerts-page .stat-grid{flex:0 0 auto !important; margin-bottom:0 !important}
+.alerts-page .filter-row,
+.alerts-page .alerts-toolbar,
+.alerts-page .filter-bar{
+  flex:0 0 auto !important;
+}
+.alerts-page .panel-grid{
+  flex:1 1 auto !important;
+  min-height:0 !important;
+  overflow:hidden !important;
+  display:grid !important;
+  grid-template-columns:1fr 1fr !important;
+  gap:12px !important;
+  margin:0 !important;
+}
+.alerts-page .panel-column{
+  display:grid !important;
+  grid-template-rows:1fr 1fr !important;
+  gap:12px !important;
+  min-height:0 !important;
+  overflow:hidden !important;
+}
+.alerts-page .panel{
+  min-height:0 !important;
+  height:100% !important;
+  overflow:hidden !important;
+  display:flex !important;
+  flex-direction:column !important;
+}
+.alerts-page .panel .table-responsive{
+  flex:1 1 auto !important;
+  min-height:0 !important;
+  max-height:none !important;
+  overflow:auto !important;
+}
+.alerts-page .panel .panel-footer-link{
+  flex:0 0 auto !important;
+  margin-top:auto !important;
+}
+.alerts-page .templates-panel{display:none !important}
+
+/* Filter tabs must override panel flex */
+.alerts-page .panel-section{display:none !important}
+.alerts-page .panel-section.is-visible{display:flex !important; flex-direction:column !important}
+.alerts-page .panel-grid.show-all .panel-section{display:flex !important; flex-direction:column !important}
+.alerts-page .panel-grid:not(.show-all) .panel-column:empty{display:none}
+/* When filtering, let single visible panel expand */
+.alerts-page .panel-grid:not(.show-all){
+  grid-template-columns:1fr !important;
+}
+.alerts-page .panel-grid:not(.show-all) .panel-column{
+  grid-template-rows:1fr !important;
+}
+</style>
+
+<div class="alerts-page" id="alertsPage">
+
+  <!-- Summary KPI cards -->
+  <section class="stat-grid">
+    <div class="stat-card stat-expiring">
+      <div class="stat-icon"><i class="bi bi-calendar-x"></i></div>
+      <div>
+        <div class="stat-number">{{ expiring|length }}</div>
+        <div class="stat-label">Expiring ≤ 60 days</div>
+      </div>
+    </div>
+    <div class="stat-card stat-critical">
+      <div class="stat-icon"><i class="bi bi-exclamation-octagon"></i></div>
+      <div>
+        <div class="stat-number">{{ critical|length }}</div>
+        <div class="stat-label">Critical KPI (&lt; 1.50)</div>
+      </div>
+    </div>
+    <div class="stat-card stat-enhanced">
+      <div class="stat-icon"><i class="bi bi-exclamation-triangle"></i></div>
+      <div>
+        <div class="stat-number">{{ enhanced|length }}</div>
+        <div class="stat-label">Enhanced (1.50 – 2.99)</div>
+      </div>
+    </div>
+    <div class="stat-card stat-approval">
+      <div class="stat-icon"><i class="bi bi-hourglass-split"></i></div>
+      <div>
+        <div class="stat-number">{{ under_process|length }}</div>
+        <div class="stat-label">Under approval review</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Filters -->
+  <div class="filterbar">
+    <div class="filter-tabs" id="alertTabs">
+      <button type="button" class="filter-tab active" data-filter="all">All Alerts</button>
+      <button type="button" class="filter-tab" data-filter="critical">Critical</button>
+      <button type="button" class="filter-tab" data-filter="enhanced">Enhanced</button>
+      <button type="button" class="filter-tab" data-filter="expiring">Expiring</button>
+      <button type="button" class="filter-tab" data-filter="approval">Approval</button>
+    </div>
+    <div class="filter-controls">
+      <div class="search-box">
+        <input type="text" id="alertSearch" placeholder="Search supplier..." autocomplete="off">
+        <i class="bi bi-search"></i>
+      </div>
+      <select class="sort-box" id="alertSort">
+        <option value="urgency">Sort by: Urgency</option>
+        <option value="supplier">Supplier</option>
+        <option value="kpi">KPI</option>
+        <option value="asl">ASL</option>
+      </select>
+      <button type="button" class="btn-email-templates" id="btnTemplatesTop"
+        data-bs-toggle="modal" data-bs-target="#templatesListModal"
+        onclick="window.qmsOpenTemplatesList && window.qmsOpenTemplatesList(); return false;"
+        title="View and manage email templates">
+        <i class="bi bi-envelope-paper"></i> Email Templates
+      </button>
+    </div>
+  </div>
+
+  <!-- Panels -->
+  <section class="panel-grid show-all" id="panelGrid">
+
+    <div class="panel-column">
+      <!-- Expiring -->
+      <div class="panel panel-section is-visible" data-section="expiring">
+        <div class="panel-head">
+          <div class="panel-title expiring"><i class="bi bi-calendar-x"></i> Approval Expiring ≤ 60 Days</div>
+          <span class="count-badge count-amber">{{ expiring|length }}</span>
+        </div>
+        {% if expiring %}
+        <div class="table-responsive" style="max-height:188px;overflow:auto">
+          <table class="qms-table" data-sortable>
+            <thead><tr><th style="width:16%">ASL</th><th>Supplier</th><th style="width:28%">Expiry</th><th style="width:18%">Actions</th></tr></thead>
+            <tbody>
+              {% for s in expiring %}
+              <tr data-asl="{{ s.asl_number }}" data-name="{{ s.name }}" data-kpi="" data-urgency="2">
+                <td class="asl">{{ s.asl_number }}</td>
+                <td>{{ s.name|truncatechars:28 }}</td>
+                <td class="fw-semibold" style="color:#c57900">{{ s.date_expiry|date:"d M Y" }}</td>
+                <td>
+                  <div class="actions">
+                    <button type="button" class="icon-btn btn-copy" title="Copy email"
+                      data-subject="Supplier Approval Expiry Notification – {{ s.name }} – {{ s.date_expiry }}"
+                      data-body="{{ s.expiry_email_body }}"><i class="bi bi-clipboard"></i></button>
+                    <button type="button" class="icon-btn mail btn-outlook" title="Open Outlook"
+                      data-subject="Supplier Approval Expiry Notification – {{ s.name }} – {{ s.date_expiry }}"
+                      data-body="{{ s.expiry_email_body }}" data-to="{{ s.email }}" data-cc="Quality@uuds.ae,procurement@uuds.ae"><i class="bi bi-envelope"></i></button>
+                  </div>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="empty-state">
+          <div>
+            <div class="empty-icon"><i class="bi bi-calendar-check"></i></div>
+            <div class="empty-title">No approvals expiring</div>
+            <div class="empty-text">No supplier approvals expire within the next 60 days.</div>
+          </div>
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- Enhanced -->
+      <div class="panel panel-section is-visible" data-section="enhanced">
+        <div class="panel-head">
+          <div class="panel-title enhanced"><i class="bi bi-exclamation-triangle"></i> Enhanced Surveillance (1.50 – 2.99)</div>
+          <span class="count-badge count-orange">{{ enhanced|length }} Suppliers</span>
+        </div>
+        {% if enhanced %}
+        <div class="table-responsive" style="max-height:188px;overflow:auto">
+          <table class="qms-table" data-sortable>
+            <thead><tr><th style="width:15%">ASL</th><th>Supplier</th><th style="width:32%">KPI</th><th style="width:18%">Actions</th></tr></thead>
+            <tbody>
+              {% for a in enhanced %}
+              <tr data-asl="{{ a.supplier.asl_number }}" data-name="{{ a.supplier.name }}" data-kpi="{{ a.overall_kpi }}" data-urgency="1">
+                <td class="asl">{{ a.supplier.asl_number }}</td>
+                <td>{{ a.supplier.name|truncatechars:24 }}</td>
+                <td>
+                  <div class="kpi-wrap">
+                    <span class="kpi-value kpi-enhanced">{{ a.overall_kpi }}</span>
+                    <span class="status-label status-enhanced">ENHANCED</span>
+                  </div>
+                </td>
+                <td>
+                  <div class="actions">
+                    <button type="button" class="icon-btn btn-copy" title="Copy email"
+                      data-subject="Supplier Performance Alert – Enhanced 6-Month Audit Required – {{ a.supplier.name }}"
+                      data-body="{{ a.kpi_email_body }}"><i class="bi bi-clipboard"></i></button>
+                    <button type="button" class="icon-btn mail btn-outlook" title="Open Outlook"
+                      data-subject="Supplier Performance Alert – Enhanced 6-Month Audit Required – {{ a.supplier.name }}"
+                      data-body="{{ a.kpi_email_body }}" data-to="{{ a.supplier.email }}" data-cc="Quality@uuds.ae,procurement@uuds.ae"><i class="bi bi-envelope"></i></button>
+                  </div>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <a href="{% url 'assessment_list' %}?band=Needs+Attention" class="panel-footer-link orange">
+          <span>View all enhanced suppliers</span>
+          <i class="bi bi-arrow-right"></i>
+        </a>
+        {% else %}
+        <div class="empty-state">
+          <div>
+            <div class="empty-icon"><i class="bi bi-check2-circle"></i></div>
+            <div class="empty-title">No enhanced surveillance</div>
+            <div class="empty-text">No suppliers currently in the 1.50 – 2.99 band.</div>
+          </div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="panel-column">
+      <!-- Critical -->
+      <div class="panel panel-section is-visible" data-section="critical">
+        <div class="panel-head">
+          <div class="panel-title critical"><i class="bi bi-exclamation-octagon"></i> Critical KPI (&lt; 1.50)</div>
+          <span class="count-badge count-red">{{ critical|length }} Suppliers</span>
+        </div>
+        {% if critical %}
+        <div class="table-responsive" style="max-height:188px;overflow:auto">
+          <table class="qms-table" data-sortable>
+            <thead><tr><th style="width:14%">ASL</th><th>Supplier</th><th style="width:32%">KPI</th><th style="width:18%">Actions</th></tr></thead>
+            <tbody>
+              {% for a in critical %}
+              <tr data-asl="{{ a.supplier.asl_number }}" data-name="{{ a.supplier.name }}" data-kpi="{{ a.overall_kpi }}" data-urgency="0">
+                <td class="asl">{{ a.supplier.asl_number }}</td>
+                <td>{{ a.supplier.name|truncatechars:24 }}</td>
+                <td>
+                  <div class="kpi-wrap">
+                    <span class="kpi-value kpi-critical">{{ a.overall_kpi }}</span>
+                    <span class="status-label status-critical">CRITICAL</span>
+                  </div>
+                </td>
+                <td>
+                  <div class="actions">
+                    <button type="button" class="icon-btn btn-copy" title="Copy email"
+                      data-subject="URGENT – Supplier Performance Alert – Immediate QA Action Required – {{ a.supplier.name }}"
+                      data-body="{{ a.kpi_email_body }}"><i class="bi bi-clipboard"></i></button>
+                    <button type="button" class="icon-btn mail btn-outlook" title="Open Outlook"
+                      data-subject="URGENT – Supplier Performance Alert – Immediate QA Action Required – {{ a.supplier.name }}"
+                      data-body="{{ a.kpi_email_body }}" data-to="{{ a.supplier.email }}" data-cc="Quality@uuds.ae,procurement@uuds.ae"><i class="bi bi-envelope"></i></button>
+                  </div>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <a href="{% url 'assessment_list' %}?band=Critical" class="panel-footer-link red">
+          <span>View all critical suppliers</span>
+          <i class="bi bi-arrow-right"></i>
+        </a>
+        {% else %}
+        <div class="empty-state">
+          <div>
+            <div class="empty-icon"><i class="bi bi-shield-check"></i></div>
+            <div class="empty-title">No critical assessments</div>
+            <div class="empty-text">No suppliers currently below KPI 1.50.</div>
+          </div>
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- Under approval -->
+      <div class="panel panel-section is-visible" data-section="approval">
+        <div class="panel-head">
+          <div class="panel-title approval"><i class="bi bi-hourglass-split"></i> Under Approval / Review</div>
+          <span class="count-badge count-blue">{{ under_process|length }} Suppliers</span>
+        </div>
+        {% if under_process %}
+        <div class="table-responsive" style="max-height:188px;overflow:auto">
+          <table class="qms-table" data-sortable>
+            <thead><tr><th style="width:15%">ASL</th><th>Supplier</th><th style="width:28%">Status</th><th style="width:18%">Actions</th></tr></thead>
+            <tbody>
+              {% for s in under_process %}
+              <tr data-asl="{{ s.asl_number }}" data-name="{{ s.name }}" data-kpi="" data-urgency="3">
+                <td class="asl">{{ s.asl_number }}</td>
+                <td>{{ s.name|truncatechars:28 }}</td>
+                <td><span class="badge bg-info-subtle text-info-emphasis">{{ s.get_status_display }}</span></td>
+                <td>
+                  <div class="actions">
+                    <a href="{% url 'supplier_detail' s.pk %}" class="icon-btn" title="View supplier"><i class="bi bi-eye"></i></a>
+                    <a href="{% url 'supplier_edit' s.pk %}" class="icon-btn mail" title="Edit"><i class="bi bi-pencil"></i></a>
+                  </div>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <a href="{% url 'supplier_list' %}?status=UNDER_REVIEW" class="panel-footer-link" style="color:#0965d2">
+          <span>View suppliers under review</span>
+          <i class="bi bi-arrow-right"></i>
+        </a>
+        {% else %}
+        <div class="empty-state">
+          <div>
+            <div class="empty-icon"><i class="bi bi-file-earmark-check"></i></div>
+            <div class="empty-title">No suppliers under approval</div>
+            <div class="empty-text">No suppliers are currently in the approval process.</div>
+          </div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
+
+</div>
+<!-- Template editor modal -->
+<div class="modal fade" id="templateEditorModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content" style="border-radius:14px">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold" id="templateEditorTitle">Edit Email Template</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="tplMode" value="edit">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Title *</label>
+            <input type="text" class="form-control" id="tplTitle" placeholder="e.g. Critical KPI Alert">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Short description</label>
+            <input type="text" class="form-control" id="tplDesc" placeholder="KPI below 1.50">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Email To</label>
+            <input type="text" class="form-control" id="tplEmailTo" placeholder="procurement@uuds.ae">
+            <div class="form-text">Default To (used when no supplier). Comma-separated OK.</div>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Email CC</label>
+            <input type="text" class="form-control" id="tplEmailCc" placeholder="Quality@uuds.ae">
+            <div class="form-text">Always added as CC when sending from alerts.</div>
+          </div>
+          <div class="col-12">
+            <label class="form-label small fw-semibold">Subject *</label>
+            <input type="text" class="form-control" id="tplSubject" placeholder="Email subject line">
+          </div>
+          <div class="col-12">
+            <label class="form-label small fw-semibold">Body *</label>
+            <textarea class="form-control" id="tplBody" rows="8" placeholder="Email body…"></textarea>
+          </div>
+        </div>
+        <div class="form-text mt-2">Templates are saved in the database and available for all users.</div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-outline-primary" id="tplCopyBtn"><i class="bi bi-clipboard me-1"></i>Copy</button>
+        <button type="button" class="btn btn-primary" id="tplSaveBtn"><i class="bi bi-check2 me-1"></i>Save Template</button>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- View All Templates modal -->
+<div class="modal fade" id="templatesListModal" tabindex="-1" aria-hidden="true" style="z-index:1080">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content" style="border-radius:14px">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold"><i class="bi bi-envelope-paper me-2 text-primary"></i>All Email Templates</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-0">
+        <div class="table-responsive">
+          <table class="table table-hover mb-0 align-middle" id="templatesListTable">
+            <thead class="table-light">
+              <tr>
+                <th style="width:22%">Title</th>
+                <th style="width:28%">Description</th>
+                <th>Subject</th>
+                <th style="width:150px" class="text-end">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="templatesListBody">
+              {% for sample in samples %}
+              <tr data-id="{{ sample.id }}">
+                <td class="fw-semibold">{{ sample.title }}</td>
+                <td class="text-muted small">{{ sample.desc }}</td>
+                <td class="small">{{ sample.subject|truncatechars:60 }}</td>
+                <td class="text-end text-nowrap">
+                  <button type="button" class="btn btn-sm btn-outline-primary me-1 tpl-list-edit"
+                    data-id="{{ sample.id }}"
+                    data-title="{{ sample.title }}"
+                    data-desc="{{ sample.desc }}"
+                    data-subject="{{ sample.subject }}"
+                    data-body="{{ sample.body }}"
+                    data-email-to="{{ sample.email_to }}"
+                    data-email-cc="{{ sample.email_cc }}"><i class="bi bi-pencil"></i> Edit</button>
+                  <button type="button" class="btn btn-sm btn-outline-secondary me-1 tpl-list-copy"
+                    data-subject="{{ sample.subject }}"
+                    data-body="{{ sample.body }}"
+                    data-email-to="{{ sample.email_to }}"
+                    data-email-cc="{{ sample.email_cc }}"><i class="bi bi-clipboard"></i> Copy</button>
+                  <button type="button" class="btn btn-sm btn-outline-danger tpl-list-del"
+                    data-id="{{ sample.id }}"
+                    data-title="{{ sample.title }}"><i class="bi bi-trash"></i> Del</button>
+                </td>
+              </tr>
+              {% empty %}
+              <tr><td colspan="4" class="text-center text-muted py-4">No templates</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-success btn-sm" id="btnAddFromList"><i class="bi bi-plus-lg me-1"></i>Add Template</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+
+
+{% block extra_js %}
+<script>
+(function(){
+  function showToast(msg){
+    const t=document.createElement('div');
+    t.className='qms-toast';
+    t.innerHTML='<i class="bi bi-check-circle-fill text-success"></i> '+msg;
+    document.body.appendChild(t);
+    setTimeout(()=>t.remove(),2800);
+  }
+  function getEmailText(subject, body){
+    return 'From: Quality@uuds.ae\nTo: Procurement Team\nSubject: '+subject+'\n\n'+body;
+  }
+  document.querySelectorAll('.btn-copy').forEach(btn=>{
+    btn.addEventListener('click', async ()=>{
+      const text=getEmailText(btn.dataset.subject||'', btn.dataset.body||'');
+      try{ await navigator.clipboard.writeText(text); }
+      catch(e){
+        const ta=document.createElement('textarea'); ta.value=text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+      }
+      showToast('Email copied (From: Quality@uuds.ae)');
+    });
+  });
+  document.querySelectorAll('.btn-outlook').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      // handled by DB templates outlook binder
+      showToast('Opening mail client draft…');
+    });
+  });
+
+  // Filter tabs
+  const grid=document.getElementById('panelGrid');
+  document.querySelectorAll('#alertTabs .filter-tab').forEach(tab=>{
+    tab.addEventListener('click', ()=>{
+      document.querySelectorAll('#alertTabs .filter-tab').forEach(t=>t.classList.remove('active'));
+      tab.classList.add('active');
+      const f=tab.dataset.filter;
+      if(f==='all'){
+        grid.classList.add('show-all');
+        document.querySelectorAll('.panel-section').forEach(p=>p.classList.add('is-visible'));
+      }else{
+        grid.classList.remove('show-all');
+        document.querySelectorAll('.panel-section').forEach(p=>{
+          if(p.dataset.section===f) p.classList.add('is-visible');
+          else p.classList.remove('is-visible');
+        });
+      }
+    });
+  });
+
+  // Search filter rows
+  const search=document.getElementById('alertSearch');
+  if(search){
+    search.addEventListener('input', ()=>{
+      const q=search.value.trim().toLowerCase();
+      document.querySelectorAll('.qms-table tbody tr').forEach(tr=>{
+        const hay=((tr.dataset.asl||'')+' '+(tr.dataset.name||'')).toLowerCase();
+        tr.style.display=(!q || hay.includes(q))?'':'none';
+      });
+    });
+  }
+
+  // Sort rows inside each table
+  const sortSel=document.getElementById('alertSort');
+  if(sortSel){
+    sortSel.addEventListener('change', ()=>{
+      const mode=sortSel.value;
+      document.querySelectorAll('.qms-table[data-sortable] tbody').forEach(tbody=>{
+        const rows=[...tbody.querySelectorAll('tr')];
+        rows.sort((a,b)=>{
+          if(mode==='asl') return (a.dataset.asl||'').localeCompare(b.dataset.asl||'', undefined, {numeric:true});
+          if(mode==='supplier') return (a.dataset.name||'').localeCompare(b.dataset.name||'');
+          if(mode==='kpi') return (parseFloat(a.dataset.kpi)||999) - (parseFloat(b.dataset.kpi)||999);
+          return (parseInt(a.dataset.urgency,10)||9) - (parseInt(b.dataset.urgency,10)||9);
+        });
+        rows.forEach(r=>tbody.appendChild(r));
+      });
+    });
+  }
+})();
+</script>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<script>
+/* DB templates + filters + outlook To/CC */
+(function(){
+  const editorEl = document.getElementById('templateEditorModal');
+  const listEl = document.getElementById('templatesListModal');
+
+  function csrf(){
+    const m = document.querySelector('[name=csrfmiddlewaretoken]');
+    if (m) return m.value;
+    const c = document.cookie.match(/csrftoken=([^;]+)/);
+    return c ? decodeURIComponent(c[1]) : '';
+  }
+  function showModal(el){
+    if (!el) return;
+    if (window.bootstrap && bootstrap.Modal) bootstrap.Modal.getOrCreateInstance(el).show();
+    else { el.style.display='block'; el.classList.add('show'); }
+  }
+  function hideModal(el){
+    if (!el) return;
+    try {
+      if (window.bootstrap && bootstrap.Modal) {
+        const inst = bootstrap.Modal.getInstance(el) || bootstrap.Modal.getOrCreateInstance(el);
+        inst.hide();
+      } else {
+        el.style.display='none'; el.classList.remove('show');
+      }
+      document.querySelectorAll('.modal-backdrop').forEach(b=>b.remove());
+      document.body.classList.remove('modal-open');
+      document.body.style.removeProperty('padding-right');
+    } catch(e){}
+  }
+  function openEditor(mode, data){
+    // Close View-All first so editor is not behind it
+    hideModal(listEl);
+    setTimeout(function(){
+      if (!editorEl) { alert('Template editor missing'); return; }
+      const set=(id,v)=>{ const el=document.getElementById(id); if(el) el.value=v||''; };
+      set('tplMode', mode);
+      const t=document.getElementById('templateEditorTitle');
+      if (t) t.textContent = mode==='add' ? 'Add Email Template' : 'Edit Email Template';
+      set('tplTitle', data.title);
+      set('tplDesc', data.desc||data.description);
+      set('tplSubject', data.subject);
+      set('tplBody', data.body);
+      set('tplEmailTo', data.email_to || data.emailTo || '');
+      set('tplEmailCc', data.email_cc || data.emailCc || '');
+      set('tplEditId', data.id || '');
+      showModal(editorEl);
+    }, 200);
+  }
+  if (editorEl && !document.getElementById('tplEditId')) {
+    const hid=document.createElement('input'); hid.type='hidden'; hid.id='tplEditId';
+    editorEl.querySelector('.modal-body')?.prepend(hid);
+  }
+
+  window.qmsOpenTemplatesList = function(){ showModal(listEl); };
+
+  // Filter tabs (force hide/show despite flex !important)
+  const grid = document.getElementById('panelGrid');
+  document.querySelectorAll('#alertTabs .filter-tab').forEach(tab => {
+    tab.addEventListener('click', function(){
+      document.querySelectorAll('#alertTabs .filter-tab').forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      const f = tab.dataset.filter;
+      if (f === 'all') {
+        grid && grid.classList.add('show-all');
+        document.querySelectorAll('.panel-section').forEach(p => p.classList.add('is-visible'));
+      } else {
+        grid && grid.classList.remove('show-all');
+        document.querySelectorAll('.panel-section').forEach(p => {
+          if (p.dataset.section === f) p.classList.add('is-visible');
+          else p.classList.remove('is-visible');
+        });
+      }
+    });
+  });
+
+  document.addEventListener('click', function(e){
+    if (e.target.closest('#btnTemplatesTop')) {
+      e.preventDefault();
+      showModal(listEl);
+      return;
+    }
+    if (e.target.closest('#btnAddTemplate') || e.target.closest('#btnAddFromList')) {
+      e.preventDefault();
+      openEditor('add', {email_to:'procurement@uuds.ae', email_cc:'Quality@uuds.ae'});
+      return;
+    }
+    const editBtn = e.target.closest('.tpl-list-edit');
+    if (editBtn) {
+      e.preventDefault(); e.stopPropagation();
+      openEditor('edit', {
+        id: editBtn.dataset.id,
+        title: editBtn.dataset.title,
+        desc: editBtn.dataset.desc,
+        subject: editBtn.dataset.subject,
+        body: editBtn.dataset.body,
+        email_to: editBtn.dataset.emailTo || '',
+        email_cc: editBtn.dataset.emailCc || ''
+      });
+      return;
+    }
+    const copyBtn = e.target.closest('.tpl-list-copy');
+    if (copyBtn) {
+      e.preventDefault(); e.stopPropagation();
+      const text = 'From: Quality@uuds.ae\nTo: '+(copyBtn.dataset.emailTo||'Procurement Team')+'\nCC: '+(copyBtn.dataset.emailCc||'')+'\nSubject: '+(copyBtn.dataset.subject||'')+'\n\n'+(copyBtn.dataset.body||'');
+      navigator.clipboard.writeText(text).then(()=>alert('Copied')).catch(()=>alert('Copy failed'));
+      return;
+    }
+    const delBtn = e.target.closest('.tpl-list-del');
+    if (delBtn) {
+      e.preventDefault(); e.stopPropagation();
+      const id = delBtn.dataset.id;
+      if (!id || !confirm('Delete "'+(delBtn.dataset.title||'template')+'" from the database?')) return;
+      fetch('/api/email-templates/'+id+'/delete/', {
+        method:'POST', headers:{'X-CSRFToken':csrf(),'X-Requested-With':'XMLHttpRequest'}
+      }).then(r=>r.json()).then(data=>{
+        if(!data.ok){ alert(data.error||'Delete failed'); return; }
+        document.querySelectorAll('[data-id="'+id+'"]').forEach(el=>{
+          if(el.tagName==='TR'||el.classList.contains('template-item-wrap')) el.remove();
+        });
+      }).catch(()=>alert('Delete failed'));
+      return;
+    }
+  });
+
+  // Outlook / mailto: To = supplier email, CC = template / data-cc
+  document.querySelectorAll('.btn-outlook').forEach(btn => {
+    btn.addEventListener('click', function(e){
+      e.preventDefault();
+      const to = (btn.dataset.to || '').trim() || 'procurement@uuds.ae';
+      const cc = (btn.dataset.cc || '').trim();
+      const subject = btn.dataset.subject || '';
+      const body = btn.dataset.body || '';
+      let url = 'mailto:' + encodeURIComponent(to).replace(/%40/g,'@').replace(/%2C/g,',');
+      // encodeURIComponent on full address list breaks commas — build carefully
+      url = 'mailto:' + to;
+      const params = [];
+      if (cc) params.push('cc=' + encodeURIComponent(cc));
+      if (subject) params.push('subject=' + encodeURIComponent(subject));
+      if (body) params.push('body=' + encodeURIComponent(body));
+      if (params.length) url += '?' + params.join('&');
+      window.location.href = url;
+    });
+  });
+
+  document.getElementById('tplCopyBtn')?.addEventListener('click', async () => {
+    const subject = document.getElementById('tplSubject')?.value || '';
+    const body = document.getElementById('tplBody')?.value || '';
+    const to = document.getElementById('tplEmailTo')?.value || '';
+    const cc = document.getElementById('tplEmailCc')?.value || '';
+    const text = 'From: Quality@uuds.ae\nTo: '+to+'\nCC: '+cc+'\nSubject: '+subject+'\n\n'+body;
+    try { await navigator.clipboard.writeText(text); alert('Copied'); } catch(e){ alert('Copy failed'); }
+  });
+
+  document.getElementById('tplSaveBtn')?.addEventListener('click', () => {
+    const title = (document.getElementById('tplTitle')?.value || '').trim();
+    const description = (document.getElementById('tplDesc')?.value || '').trim();
+    const subject = (document.getElementById('tplSubject')?.value || '').trim();
+    const body = (document.getElementById('tplBody')?.value || '').trim();
+    const email_to = (document.getElementById('tplEmailTo')?.value || '').trim();
+    const email_cc = (document.getElementById('tplEmailCc')?.value || '').trim();
+    const id = (document.getElementById('tplEditId')?.value || '').trim();
+    if (!title || !subject || !body) { alert('Title, subject and body are required.'); return; }
+    const fd = new FormData();
+    fd.append('title', title);
+    fd.append('description', description);
+    fd.append('subject', subject);
+    fd.append('body', body);
+    fd.append('email_to', email_to);
+    fd.append('email_cc', email_cc);
+    if (id) fd.append('id', id);
+    fetch('/api/email-templates/', {
+      method:'POST',
+      headers:{'X-CSRFToken':csrf(),'X-Requested-With':'XMLHttpRequest'},
+      body: fd
+    }).then(r=>r.json()).then(data=>{
+      if(!data.ok){ alert(data.error||'Save failed'); return; }
+      hideModal(editorEl);
+      alert('Template saved to database');
+      location.reload();
+    }).catch(()=>alert('Save failed'));
+  });
+})();
+</script>
+
+{% endblock %}

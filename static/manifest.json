@@ -1,0 +1,22 @@
+{
+  "name": "UUDS QMS Portal",
+  "short_name": "QMS Portal",
+  "description": "Quality Management System - UUDS Aero DWC LLC",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#06285c",
+  "theme_color": "#0a58b0",
+  "icons": [
+    {
+      "src": "/static/img/qms_icon_192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/static/img/qms_icon_512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

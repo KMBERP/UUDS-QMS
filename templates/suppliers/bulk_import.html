@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Bulk Import KPI{% endblock %}
+{% block page_header %}
+<h1><i class="bi bi-cloud-upload text-primary"></i> Bulk Import KPI Data</h1>
+<div class="sub">Upload completed KPI Collection Excel — auto-create assessments</div>
+{% endblock %}
+{% block content %}
+<style>
+
+.ui3d-wrap{min-height:calc(100vh - 210px);display:flex;align-items:center;justify-content:center;padding:1.25rem}
+.ui3d-card{
+  width:100%;max-width:640px;
+  background:linear-gradient(165deg,#fff 0%,#f8fafc 100%);
+  border-radius:22px;border:1px solid rgba(226,232,240,.95);
+  box-shadow:0 4px 8px rgba(15,23,42,.04),0 16px 40px rgba(15,23,42,.1),0 28px 56px rgba(10,77,140,.07),inset 0 1px 0 rgba(255,255,255,.95);
+  padding:2.25rem 2.35rem 2rem;position:relative;overflow:hidden;
+}
+.ui3d-card::before{content:'';position:absolute;top:0;left:0;right:0;height:5px;background:linear-gradient(90deg,#0a4d8c,#00a3e0,#0a4d8c)}
+.ui3d-icon{width:64px;height:64px;border-radius:18px;background:linear-gradient(135deg,#0a4d8c,#1a7ac7);color:#fff;display:grid;place-items:center;font-size:1.7rem;margin:0 auto 1.2rem;box-shadow:0 10px 24px rgba(10,77,140,.38)}
+.ui3d-title{text-align:center;font-size:1.35rem;font-weight:800;color:#0f172a;margin:0 0 .4rem}
+.ui3d-sub{text-align:center;font-size:.9rem;color:#64748b;line-height:1.5;margin:0 0 1.4rem}
+.ui3d-hint{background:#f0f7ff;border:1px solid #cfe2ff;border-radius:14px;padding:1rem 1.15rem;font-size:.84rem;color:#334155;margin-bottom:1.35rem;line-height:1.55}
+.ui3d-hint strong{color:#0a4d8c}
+.ui3d-label{font-size:.84rem;font-weight:600;color:#334155;margin-bottom:.4rem;display:block}
+.ui3d-input{border-radius:12px!important;border:1.5px solid #e2e8f0!important;padding:.65rem .85rem!important;background:#fff!important;box-shadow:inset 0 1px 2px rgba(15,23,42,.04);min-height:44px}
+.ui3d-actions{display:flex;gap:.75rem;margin-top:1.4rem}
+.ui3d-actions .btn{flex:1;border-radius:12px;font-weight:600;padding:.75rem 1rem;font-size:.95rem}
+.btn-ui3d-primary{background:linear-gradient(135deg,#0a4d8c,#1a7ac7);border:none;color:#fff;box-shadow:0 8px 20px rgba(10,77,140,.32)}
+.btn-ui3d-primary:hover{color:#fff;filter:brightness(1.06);box-shadow:0 10px 24px rgba(10,77,140,.42)}
+.ui3d-result{margin-top:1.25rem;border-radius:14px;padding:1rem 1.15rem;background:#ecfdf5;border:1px solid #a7f3d0;color:#047857;font-size:.92rem;font-weight:600;text-align:center}
+
+</style>
+<div class="mb-2">
+  <a href="{% url 'assessment_list' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i> Back to Performance / KPI</a>
+</div>
+<div class="ui3d-wrap">
+  <div class="ui3d-card">
+    <div class="ui3d-icon"><i class="bi bi-file-earmark-spreadsheet"></i></div>
+    <h2 class="ui3d-title">Bulk Import KPI Data</h2>
+    <p class="ui3d-sub">Upload the completed KPI Collection Excel.<br>Assessments are created or updated automatically from the counts.</p>
+    <div class="ui3d-hint">
+      <strong>Use the file from</strong> KPI Form (Proc/Stores) after Procurement/Stores fill the counts.<br>
+      Select the surveillance period and year before importing.
+    </div>
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      <label class="ui3d-label">Completed Excel (.xlsx)</label>
+      <input type="file" name="file" accept=".xlsx,.xls" class="form-control ui3d-input mb-3" required>
+      <div class="row g-3 mb-1">
+        <div class="col-6">
+          <label class="ui3d-label">Period</label>
+          <select name="period" class="form-select ui3d-input">
+            <option>Q1</option><option selected>Q2</option><option>Q3</option>
+          </select>
+        </div>
+        <div class="col-6">
+          <label class="ui3d-label">Year</label>
+          <input type="number" name="year" value="2026" class="form-control ui3d-input">
+        </div>
+      </div>
+      <div class="ui3d-actions">
+        <a href="{% url 'assessment_list' %}" class="btn btn-outline-secondary">Cancel</a>
+        <button type="submit" class="btn btn-ui3d-primary"><i class="bi bi-upload me-1"></i> Import &amp; Calculate</button>
+      </div>
+    </form>
+    {% if result %}
+    <div class="ui3d-result">
+      Created {{ result.created }} · Updated {{ result.updated }} · Skipped {{ result.skipped }}
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
