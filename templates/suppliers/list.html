@@ -587,6 +587,7 @@
 {% endblock %}
 
 {% block extra_js %}
+{{ detail_data|json_script:"asl-detail-data" }}
 <script>
 (function(){
   const bar=document.querySelector('.asl-toolbar-actions')||document.querySelector('.asl-toolbar');
@@ -607,7 +608,7 @@
 </script>
 
 <script>
-const DETAIL = {{ detail_json|safe }};
+const DETAIL = JSON.parse(document.getElementById('asl-detail-data').textContent || '{}');
 document.querySelectorAll('.asl-auto-filter').forEach(el => el.addEventListener('change', () => el.form.submit()));
 
 function fillDetail(row) {

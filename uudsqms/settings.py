@@ -18,11 +18,25 @@ if _env_file.exists():
             _k, _v = _line.split('=', 1)
             os.environ.setdefault(_k.strip(), _v.strip().strip('"').strip("'"))
 
+IS_VERCEL = bool(os.environ.get('VERCEL') or os.environ.get('VERCEL_ENV'))
+
 SECRET_KEY = os.environ.get('SECRET_KEY', 'django-insecure-uuds-qms-portal-dwc-2026-premium-key-change-in-prod')
 
-DEBUG = os.environ.get('DEBUG', 'True').lower() in ('1', 'true', 'yes')
+DEBUG = os.environ.get('DEBUG', 'False' if IS_VERCEL else 'True').lower() in ('1', 'true', 'yes')
 
-ALLOWED_HOSTS = ['*']
+if IS_VERCEL:
+    ALLOWED_HOSTS = ['.vercel.app', 'localhost', '127.0.0.1']
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = 31536000
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+else:
+    ALLOWED_HOSTS = ['*']
+
+SESSION_COOKIE_HTTPONLY = True
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = 'DENY'
 CSRF_TRUSTED_ORIGINS = ['https://*.vercel.app']
 
 INSTALLED_APPS = [

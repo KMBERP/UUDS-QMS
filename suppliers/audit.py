@@ -6,6 +6,7 @@ System-wide activity history helpers.
 """
 from __future__ import annotations
 
+import logging
 import threading
 from decimal import Decimal
 from datetime import date, datetime
@@ -13,6 +14,7 @@ from django.db import models
 from django.forms.models import model_to_dict
 from django.utils import timezone
 
+logger = logging.getLogger(__name__)
 _thread = threading.local()
 
 # Models we track automatically via signals
@@ -257,8 +259,8 @@ def _post_save_log(sender, instance, created, **kwargs):
                 if sender.__name__ == 'Assessment':
                     _write_assessment_audit_log(instance, 'UPDATE', changes)
     except Exception:
-        # Never break business saves because of audit
-        pass
+        # Never break business saves because of audit, but record the failure
+        logger.exception("Audit logging failed in _post_save_log for %s", sender.__name__)
 
 
 def _post_delete_log(sender, instance, **kwargs):

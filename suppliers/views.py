@@ -20,6 +20,31 @@ SCORE_FIELDS = [
     ('dependency_score', 'Supplier Dependency / Continuity', '10%'),
 ]
 
+ALLOWED_DOC_EXTENSIONS = {'.pdf', '.png', '.jpg', '.jpeg', '.webp'}
+MAX_DOC_SIZE_BYTES = 10 * 1024 * 1024  # 10 MB
+
+
+def _can_edit_qms(user):
+    if not user or not user.is_authenticated:
+        return False
+    if user.is_superuser:
+        return True
+    try:
+        return user.profile.can_edit_assessments
+    except Exception:
+        return False
+
+
+def _can_approve_qms(user):
+    if not user or not user.is_authenticated:
+        return False
+    if user.is_superuser:
+        return True
+    try:
+        return user.profile.can_approve
+    except Exception:
+        return False
+
 
 def _expiry_body(supplier):
     days = supplier.days_to_expiry if supplier.days_to_expiry is not None else 'N/A'
@@ -169,7 +194,7 @@ def supplier_list(request):
         'suspended_percentage': pct(suspended_suppliers),
         'expired_percentage': pct(expired_suppliers),
         'critical_percentage': pct(high_critical),
-        'detail_json': json.dumps(detail_map),
+        'detail_data': detail_map,
         'scopes': Supplier.SCOPE_CHOICES,
     })
 
@@ -187,29 +212,39 @@ def supplier_detail(request, pk):
         compliance = _ensure_compliance(supplier)
     except Exception:
         pass
-    # Handle document upload on detail page
-    if request.method == 'POST' and request.FILES.getlist('documents'):
-        _save_documents(request, supplier)
-        _ensure_compliance(supplier)
-        messages.success(request, 'Document(s) uploaded.')
-        return redirect('supplier_detail', pk=pk)
-    if request.method == 'POST' and request.POST.get('delete_document'):
-        SupplierDocument.objects.filter(pk=request.POST.get('delete_document'), supplier=supplier).delete()
-        _ensure_compliance(supplier)
-        messages.success(request, 'Document removed.')
-        return redirect('supplier_detail', pk=pk)
-    if request.method == 'POST' and request.POST.get('add_capability'):
-        text = request.POST.get('add_capability', '').strip()
-        if text:
-            CapabilityLine.objects.create(supplier=supplier, line_text=text, sort_order=supplier.capabilities.count())
+    # Handle POST mutations on detail page (QA / Admin only)
+    if request.method == 'POST':
+        if not _can_edit_qms(request.user):
+            messages.error(request, 'You do not have permission to modify supplier records.')
+            return redirect('supplier_detail', pk=pk)
+        if request.FILES.getlist('documents'):
+            saved, errs = _save_documents(request, supplier)
             _ensure_compliance(supplier)
-            messages.success(request, 'Capability line added.')
-        return redirect('supplier_detail', pk=pk)
-    if request.method == 'POST' and request.POST.get('delete_capability'):
-        CapabilityLine.objects.filter(pk=request.POST.get('delete_capability'), supplier=supplier).delete()
-        _ensure_compliance(supplier)
-        messages.success(request, 'Capability line removed.')
-        return redirect('supplier_detail', pk=pk)
+            if saved:
+                messages.success(request, f'{saved} document(s) uploaded.')
+            for err in errs:
+                messages.error(request, err)
+            return redirect('supplier_detail', pk=pk)
+        if request.POST.get('delete_document'):
+            for doc in SupplierDocument.objects.filter(pk=request.POST.get('delete_document'), supplier=supplier):
+                if doc.file:
+                    doc.file.delete(save=False)
+                doc.delete()
+            _ensure_compliance(supplier)
+            messages.success(request, 'Document removed.')
+            return redirect('supplier_detail', pk=pk)
+        if request.POST.get('add_capability'):
+            text = request.POST.get('add_capability', '').strip()
+            if text:
+                CapabilityLine.objects.create(supplier=supplier, line_text=text, sort_order=supplier.capabilities.count())
+                _ensure_compliance(supplier)
+                messages.success(request, 'Capability line added.')
+            return redirect('supplier_detail', pk=pk)
+        if request.POST.get('delete_capability'):
+            CapabilityLine.objects.filter(pk=request.POST.get('delete_capability'), supplier=supplier).delete()
+            _ensure_compliance(supplier)
+            messages.success(request, 'Capability line removed.')
+            return redirect('supplier_detail', pk=pk)
 
     latest = assessments[0] if assessments else None
     return render(request, 'suppliers/detail.html', {
@@ -247,33 +282,50 @@ def _save_capabilities(request, supplier):
 
 
 def _save_documents(request, supplier):
-    """Handle multiple file uploads with doc_type."""
+    """Handle multiple file uploads with extension & size validation."""
+    import os
     files = request.FILES.getlist('documents')
     if not files:
-        return
+        return 0, []
     doc_types = request.POST.getlist('doc_type')
     default_type = doc_types[0] if doc_types else 'OTHER'
+    saved = 0
+    errors = []
     for i, f in enumerate(files):
+        ext = os.path.splitext(f.name or '')[1].lower()
+        if ext not in ALLOWED_DOC_EXTENSIONS:
+            errors.append(f'Rejected "{f.name}": only PDF, PNG, JPG, or WEBP files are allowed.')
+            continue
+        if f.size > MAX_DOC_SIZE_BYTES:
+            errors.append(f'Rejected "{f.name}": file exceeds 10 MB limit.')
+            continue
         dtype = doc_types[i] if i < len(doc_types) else default_type
         SupplierDocument.objects.create(
             supplier=supplier,
             doc_type=dtype,
             file=f,
-            original_name=f.name,
+            original_name=os.path.basename(f.name or ''),
             file_size=f.size,
             uploaded_by=request.user,
         )
+        saved += 1
+    return saved, errors
 
 
 @login_required
 def supplier_create(request):
+    if not _can_edit_qms(request.user):
+        messages.error(request, 'You do not have permission to add suppliers.')
+        return redirect('supplier_list')
     if request.method == 'POST':
         form = SupplierForm(request.POST)
         if form.is_valid():
             obj = form.save(commit=False)
             obj.created_by = request.user
             obj.save()
-            _save_documents(request, obj)
+            _, errs = _save_documents(request, obj)
+            for err in errs:
+                messages.warning(request, err)
             _save_capabilities(request, obj)
             _ensure_compliance(obj)
             messages.success(request, f'Supplier {obj.asl_number} – {obj.name} created.')
@@ -293,12 +345,18 @@ def supplier_create(request):
 
 @login_required
 def supplier_edit(request, pk):
+    if not _can_edit_qms(request.user):
+        messages.error(request, 'You do not have permission to edit suppliers.')
+        return redirect('supplier_detail', pk=pk)
     supplier = get_object_or_404(Supplier, pk=pk)
     if request.method == 'POST':
         # Delete document
         del_doc = request.POST.get('delete_document')
         if del_doc:
-            SupplierDocument.objects.filter(pk=del_doc, supplier=supplier).delete()
+            for doc in SupplierDocument.objects.filter(pk=del_doc, supplier=supplier):
+                if doc.file:
+                    doc.file.delete(save=False)
+                doc.delete()
             _ensure_compliance(supplier)
             messages.success(request, 'Document removed.')
             return redirect('supplier_edit', pk=pk)
@@ -313,7 +371,9 @@ def supplier_edit(request, pk):
         form = SupplierForm(request.POST, instance=supplier)
         if form.is_valid():
             form.save()
-            _save_documents(request, supplier)
+            _, errs = _save_documents(request, supplier)
+            for err in errs:
+                messages.warning(request, err)
             # Update capabilities: keep existing + new
             add_one = request.POST.get('add_capability', '').strip()
             if add_one:
@@ -487,8 +547,7 @@ def assessment_list(request):
                 'id': a.pk,
             })
 
-    import json
-    history_json = json.dumps({str(k): v for k, v in history_by_supplier.items()})
+    history_data = {str(k): v for k, v in history_by_supplier.items()}
 
     return render(request, 'suppliers/assessment_list.html', {
         'rows': rows,
@@ -505,7 +564,7 @@ def assessment_list(request):
         'years': years,
         'periods': periods,
         'locations': locations,
-        'history_json': history_json,
+        'history_data': history_data,
         'total': len(rows),
     })
 
@@ -513,6 +572,9 @@ def assessment_list(request):
 
 @login_required
 def assessment_create(request):
+    if not _can_edit_qms(request.user):
+        messages.error(request, 'You do not have permission to create assessments.')
+        return redirect('assessment_list')
     if request.method == 'POST':
         form = AssessmentForm(request.POST)
         if form.is_valid():
@@ -714,6 +776,9 @@ From: Quality@uuds.ae""",
 
 @login_required
 def import_asl(request):
+    if not _can_edit_qms(request.user):
+        messages.error(request, 'You do not have permission to import ASL data.')
+        return redirect('supplier_list')
     """
     Import/update ASL from official Excel (LOCAL + FOREIGHN sheets).
     Columns: ASL Number | Supplier Name | Service | Scope | Date Added | Date Expiry |
@@ -953,6 +1018,9 @@ def import_asl(request):
 
 @login_required
 def import_surveillance(request):
+    if not _can_edit_qms(request.user):
+        messages.error(request, 'You do not have permission to import surveillance data.')
+        return redirect('assessment_list')
     """Upload Vendor Surveillance Form Excel and create/update assessments."""
     result = None
     if request.method == 'POST' and request.FILES.get('file'):
@@ -1160,6 +1228,9 @@ def audit_management(request):
         selected = rows[0]
 
     if request.method == 'POST' and request.POST.get('action') == 'override':
+        if not _can_approve_qms(request.user):
+            messages.error(request, 'Only DQA or Audit Manager can override audit due dates.')
+            return redirect('audit_management')
         sid = request.POST.get('supplier_id')
         new_due = request.POST.get('new_due')
         reason = request.POST.get('reason', '')
@@ -1188,6 +1259,9 @@ def audit_management(request):
         return redirect(f"{reverse('audit_management')}?id={sid}")
 
     if request.method == 'POST' and request.POST.get('action') == 'schedule_audit':
+        if not _can_edit_qms(request.user):
+            messages.error(request, 'You do not have permission to schedule audits.')
+            return redirect('audit_management')
         from datetime import datetime as dt
         sid = request.POST.get('supplier_id')
         target = request.POST.get('target_date')
@@ -1249,6 +1323,9 @@ def audit_management(request):
 
 @login_required
 def bulk_import_kpi(request):
+    if not _can_edit_qms(request.user):
+        messages.error(request, 'You do not have permission to bulk import KPIs.')
+        return redirect('assessment_list')
     """Import completed KPI collection Excel and auto-create assessments."""
     result = None
     if request.method == 'POST' and request.FILES.get('file'):
@@ -1527,6 +1604,9 @@ def email_template_save(request):
         rows = list(EmailTemplate.objects.filter(is_active=True).values('id', 'title', 'description', 'subject', 'body', 'email_to', 'email_cc', 'sort_order'))
         return JsonResponse({'ok': True, 'templates': rows})
 
+    if not _can_edit_qms(request.user):
+        return JsonResponse({'ok': False, 'error': 'Permission denied.'}, status=403)
+
     title = (request.POST.get('title') or '').strip()
     description = (request.POST.get('description') or request.POST.get('desc') or '').strip()
     subject = (request.POST.get('subject') or '').strip()
@@ -1570,6 +1650,8 @@ def email_template_save(request):
 def email_template_delete(request, pk):
     from .models import EmailTemplate
     from django.http import JsonResponse
+    if not _can_edit_qms(request.user):
+        return JsonResponse({'ok': False, 'error': 'Permission denied.'}, status=403)
     try:
         obj = EmailTemplate.objects.get(pk=pk)
     except EmailTemplate.DoesNotExist:

@@ -236,9 +236,8 @@ class Assessment(models.Model):
 
     def calculate_kpi(self):
         """
-        Official weights from UUDS-QP-05 Rev 9:
-        Compliance 30%, Rejection 30%, On-time Delivery 20%,
-        Response 10%, Dependency 10%
+        Official weights from UUDS-QP-05 Rev 9 (reads active KPIWeight rows if configured,
+        falling back to 30/30/20/10/10).
         """
         weights = {
             'compliance': Decimal('0.30'),
@@ -247,6 +246,22 @@ class Assessment(models.Model):
             'response': Decimal('0.10'),
             'dependency': Decimal('0.10'),
         }
+        try:
+            for kw in KPIWeight.objects.filter(is_active=True):
+                lname = (kw.name or '').lower()
+                w = Decimal(str(kw.weight_percent)) / Decimal('100')
+                if 'compliance' in lname or 'conformity' in lname:
+                    weights['compliance'] = w
+                elif 'rejection' in lname or 'quality' in lname:
+                    weights['rejection'] = w
+                elif 'delivery' in lname:
+                    weights['delivery'] = w
+                elif 'response' in lname:
+                    weights['response'] = w
+                elif 'dependency' in lname or 'continuity' in lname:
+                    weights['dependency'] = w
+        except Exception:
+            pass
         scores = {
             'compliance': self.compliance_score,
             'rejection': self.rejection_score,

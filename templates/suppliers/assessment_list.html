@@ -389,8 +389,9 @@ a.btn-glow-amber {
 {% endblock %}
 
 {% block extra_js %}
+{{ history_data|json_script:"assessment-history-data" }}
 <script>
-const HISTORY = {{ history_json|safe }};
+const HISTORY = JSON.parse(document.getElementById('assessment-history-data').textContent || '{}');
 document.querySelectorAll('.auto-submit').forEach(el => el.addEventListener('change', () => el.form.submit()));
 
 function safeScore(value) {
