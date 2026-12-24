@@ -21,7 +21,7 @@
     body.no-page-scroll { overflow: hidden; height: 100vh; }
     body.no-page-scroll .main-content { height: 100vh; overflow: hidden; }
     body.no-page-scroll .content-area { overflow-y: auto; max-height: calc(100vh - var(--header-h)); }
-    .sidebar-nav { overflow-y: hidden !important; }
+    .sidebar-nav { overflow-y: auto !important; overflow-x: hidden !important; scrollbar-width: thin; }
     .nav-icon-blue { color: #38bdf8 !important; }
     .nav-icon-green { color: #4ade80 !important; }
     .nav-icon-amber { color: #fbbf24 !important; }
@@ -120,7 +120,7 @@
       overflow: visible;
       transition: opacity .22s ease, background .22s ease, color .22s ease, box-shadow .22s ease, transform .22s ease;
     }
-    .sidebar-nav { overflow: visible; }
+    .sidebar-nav { overflow-y: auto !important; overflow-x: hidden !important; }
     .sidebar { overflow-x: visible; }
     .module-soon::after{
       content: "Coming Soon";

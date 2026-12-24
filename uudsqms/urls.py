@@ -1,3 +1,4 @@
+from pathlib import Path
 from django.contrib import admin
 from django.urls import path, re_path
 from django.contrib.auth import views as auth_views
@@ -7,6 +8,8 @@ from django.views.static import serve
 from core.views import dashboard, system_settings
 from suppliers import views as supplier_views
 
+ADMIN_STATIC_ROOT = Path(admin.__file__).resolve().parent / 'static' / 'admin'
+
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('', dashboard, name='dashboard'),
@@ -15,6 +18,7 @@ urlpatterns = [
 
     re_path(r'^favicon\.ico$', serve, {'document_root': settings.BASE_DIR / 'static', 'path': 'favicon.ico'}),
     re_path(r'^manifest\.json$', serve, {'document_root': settings.BASE_DIR / 'static', 'path': 'manifest.json'}),
+    re_path(r'^static/admin/(?P<path>.*)$', serve, {'document_root': ADMIN_STATIC_ROOT}),
     re_path(r'^static/(?P<path>.*)$', serve, {'document_root': settings.BASE_DIR / 'static'}),
 
     path('suppliers/', supplier_views.supplier_list, name='supplier_list'),
