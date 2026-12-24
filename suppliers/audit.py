@@ -26,6 +26,8 @@ TRACKED_MODELS = {
     'SupplierCompliance',
     'KPIWeight',
     'UserProfile',
+    'SupplierAudit',
+    'NCR',
 }
 
 # Fields never stored in change diffs

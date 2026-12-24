@@ -5,6 +5,7 @@ from .models import EmailTemplate  # noqa
 from .models import (
     Supplier, Assessment, KPIWeight, AssessmentAuditLog, UserProfile,
     SupplierDocument, CapabilityLine, SupplierCompliance, SystemAuditLog,
+    SupplierAudit, NCR,
 )
 
 
@@ -158,3 +159,19 @@ try:
         ordering = ('sort_order', 'title')
 except Exception:
     pass
+
+
+@admin.register(SupplierAudit)
+class SupplierAuditAdmin(admin.ModelAdmin):
+    list_display = ('supplier', 'audit_date', 'audit_type', 'result', 'findings_major', 'findings_minor', 'observations', 'lead_auditor')
+    list_filter = ('result', 'audit_type', 'audit_date')
+    search_fields = ('supplier__asl_number', 'supplier__name', 'lead_auditor', 'scope')
+    ordering = ('-audit_date',)
+
+
+@admin.register(NCR)
+class NCRAdmin(admin.ModelAdmin):
+    list_display = ('ncr_number', 'supplier', 'source', 'severity', 'status', 'raised_date', 'target_date')
+    list_filter = ('status', 'severity', 'source')
+    search_fields = ('ncr_number', 'supplier__asl_number', 'supplier__name', 'title')
+    ordering = ('-raised_date',)

@@ -4,12 +4,15 @@ from django.shortcuts import render, get_object_or_404, redirect
 from django.urls import reverse
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
-from django.db.models import Q, Count
+from django.db.models import Q, Count, Max
 from django.utils import timezone
 from datetime import timedelta
 from decimal import Decimal
 from .audit import log_event, can_view_history
-from .models import EmailTemplate, Supplier, Assessment, SupplierDocument, CapabilityLine, SupplierCompliance
+from .models import (
+    EmailTemplate, Supplier, Assessment, SupplierDocument,
+    CapabilityLine, SupplierCompliance, SupplierAudit, NCR,
+)
 from .forms import SupplierForm, AssessmentForm, QUARTER_DATES, SupplierDocumentForm, CapabilityLineForm
 
 SCORE_FIELDS = [
@@ -120,6 +123,7 @@ def supplier_list(request):
     location_f = request.GET.get('location', '')
     status_f = request.GET.get('status', '')
     scope_f = request.GET.get('scope', '')
+    expiry_f = request.GET.get('expiry', '')
     if q:
         qs = qs.filter(Q(name__icontains=q) | Q(asl_number__icontains=q) | Q(service__icontains=q))
     if location_f:
@@ -128,6 +132,18 @@ def supplier_list(request):
         qs = qs.filter(status=status_f)
     if scope_f:
         qs = qs.filter(scope=scope_f)
+    if expiry_f == 'expired':
+        qs = qs.filter(date_expiry__lt=today)
+    elif expiry_f == '30':
+        qs = qs.filter(date_expiry__gte=today, date_expiry__lte=today + timedelta(days=30))
+    elif expiry_f == '60':
+        qs = qs.filter(date_expiry__gte=today, date_expiry__lte=today + timedelta(days=60))
+    elif expiry_f == '90':
+        qs = qs.filter(date_expiry__gte=today, date_expiry__lte=today + timedelta(days=90))
+    elif expiry_f == 'valid':
+        qs = qs.filter(date_expiry__gt=today + timedelta(days=90))
+    elif expiry_f == 'none':
+        qs = qs.filter(date_expiry__isnull=True)
 
     # Stats across full ASL in 1 query
     all_s = list(Supplier.objects.only(
@@ -144,8 +160,12 @@ def supplier_list(request):
     def pct(n):
         return f"{(100 * n / total_suppliers):.1f}" if total_suppliers else "0"
 
-    # Annotate docs_count & fetch latest assessment per supplier in 2 total queries (no N+1)
-    qs_list = list(qs.annotate(docs_count=Count('documents', distinct=True)))
+    # Annotate docs_count & last_audit_date & fetch latest assessment per supplier (no N+1)
+    qs_list = list(qs.annotate(
+        docs_count=Count('documents', distinct=True),
+        last_audit_date=Max('audit_records__audit_date'),
+        open_ncr_count=Count('ncrs', filter=~Q(ncrs__status='CLOSED'), distinct=True),
+    ))
     latest_by_sup = {}
     for a in Assessment.objects.order_by('supplier_id', '-year', '-period_end').values(
         'supplier_id', 'overall_kpi', 'performance_band', 'period', 'year'
@@ -159,6 +179,7 @@ def supplier_list(request):
         latest = latest_by_sup.get(s.pk)
         next_due = s.next_audit_due or s.date_expiry
         days_exp = (s.date_expiry - today).days if s.date_expiry else None
+        last_aud = getattr(s, 'last_audit_date', None)
         detail_map[str(s.pk)] = {
             'kpi': str(latest['overall_kpi']) if latest and latest['overall_kpi'] is not None else None,
             'band': (
@@ -167,7 +188,7 @@ def supplier_list(request):
                 if latest else 'Not Assessed'
             ),
             'period': f"{latest['period']} {latest['year']}" if latest else '—',
-            'last_audit': s.date_added.strftime('%d %b %Y') if s.date_added else '—',
+            'last_audit': last_aud.strftime('%d %b %Y') if last_aud else '—',
             'next_due': next_due.strftime('%d %b %Y') if next_due else '—',
             'audit_status': (
                 'Overdue' if next_due and next_due < today else
@@ -175,9 +196,11 @@ def supplier_list(request):
             ) if next_due else '—',
             'days_to_expiry': days_exp,
             'docs_count': getattr(s, 'docs_count', 0),
+            'open_ncrs': getattr(s, 'open_ncr_count', 0),
             'approval': s.date_added.strftime('%d %b %Y') if s.date_added else '—',
             'expiry': s.date_expiry.strftime('%d %b %Y') if s.date_expiry else '—',
             'criticality': s.criticality_level,
+            'criticality_score': s.criticality_score,
             'profile_url': f'/suppliers/{s.pk}/',
         }
 
@@ -187,6 +210,7 @@ def supplier_list(request):
         'location_f': location_f,
         'status_f': status_f,
         'scope_f': scope_f,
+        'expiry_f': expiry_f,
         'total': len(qs_list),
         'total_suppliers': total_suppliers,
         'active_suppliers': active_suppliers,
@@ -1199,9 +1223,89 @@ def export_asl(request):
 
 @login_required
 def audit_management(request):
-    """Track scheduled, due, and overdue vendor audits."""
+    """Track scheduled, due, overdue audits and record completed audit results."""
+    import os
+    from datetime import datetime as dt, date as date_cls
+
     today = timezone.now().date()
-    suppliers = list(Supplier.objects.exclude(status__in=['WITHDRAWN', 'INACTIVE']).order_by('asl_number'))
+
+    if request.method == 'POST' and request.POST.get('action') == 'record_audit':
+        if not _can_edit_qms(request.user):
+            messages.error(request, 'You do not have permission to record audit results.')
+            return redirect('audit_management')
+        sid = request.POST.get('supplier_id')
+        s = get_object_or_404(Supplier, pk=sid)
+        audit_date_raw = request.POST.get('audit_date') or ''
+        audit_date = dt.strptime(audit_date_raw, '%Y-%m-%d').date() if audit_date_raw else today
+        audit_type = request.POST.get('audit_type', 'DESKTOP')
+        lead_auditor = (request.POST.get('lead_auditor') or '').strip()
+        scope_desc = (request.POST.get('scope') or '').strip()
+        result = request.POST.get('result', 'SATISFACTORY')
+        try:
+            findings_major = max(0, int(request.POST.get('findings_major') or 0))
+            findings_minor = max(0, int(request.POST.get('findings_minor') or 0))
+            observations = max(0, int(request.POST.get('observations') or 0))
+        except ValueError:
+            findings_major = findings_minor = observations = 0
+        summary = (request.POST.get('summary') or '').strip()
+        next_due_raw = (request.POST.get('next_audit_due') or '').strip()
+
+        if next_due_raw:
+            next_due = dt.strptime(next_due_raw, '%Y-%m-%d').date()
+        else:
+            months = 6 if result == 'UNSATISFACTORY' else (12 if result == 'CONDITIONAL' else (s.audit_frequency_months or 24))
+            y = audit_date.year + (audit_date.month - 1 + months) // 12
+            m = (audit_date.month - 1 + months) % 12 + 1
+            d = min(audit_date.day, 28)
+            next_due = date_cls(y, m, d)
+
+        report_file = request.FILES.get('report_file')
+        if report_file:
+            ext = os.path.splitext(report_file.name or '')[1].lower()
+            if ext not in ALLOWED_DOC_EXTENSIONS:
+                messages.error(request, 'Report file must be PDF, PNG, JPG, or WEBP.')
+                return redirect(f"{reverse('audit_management')}?id={sid}")
+            if report_file.size > MAX_DOC_SIZE_BYTES:
+                messages.error(request, 'Report file exceeds 10 MB limit.')
+                return redirect(f"{reverse('audit_management')}?id={sid}")
+
+        audit_obj = SupplierAudit.objects.create(
+            supplier=s,
+            audit_date=audit_date,
+            audit_type=audit_type,
+            lead_auditor=lead_auditor,
+            scope=scope_desc,
+            result=result,
+            findings_major=findings_major,
+            findings_minor=findings_minor,
+            observations=observations,
+            summary=summary,
+            report_file=report_file,
+            next_audit_due=next_due,
+            recorded_by=request.user,
+        )
+        s.next_audit_due = next_due
+        if audit_type in ('ONSITE', 'DESKTOP'):
+            s.default_audit_type = audit_type
+        s.save(update_fields=['next_audit_due', 'default_audit_type'])
+
+        log_event(
+            'CREATE',
+            instance=audit_obj,
+            notes=f'Audit result recorded: {audit_obj.get_result_display()} (Maj:{findings_major}, Min:{findings_minor}, Obs:{observations})',
+            request=request,
+        )
+        messages.success(request, f'Audit result recorded for {s.asl_number} ({audit_obj.get_result_display()}). Next due: {next_due:%d %b %Y}.')
+        return redirect(f"{reverse('audit_management')}?id={sid}")
+
+    suppliers = list(
+        Supplier.objects.exclude(status__in=['WITHDRAWN', 'INACTIVE'])
+        .annotate(
+            last_audit_date=Max('audit_records__audit_date'),
+            open_ncr_count=Count('ncrs', filter=~Q(ncrs__status='CLOSED'), distinct=True),
+        )
+        .order_by('asl_number')
+    )
     under_program = len(suppliers)
     due_30 = overdue = on_schedule = 0
     rows = []
@@ -1225,7 +1329,8 @@ def audit_management(request):
             'next_due': next_due,
             'days': days,
             'status': status,
-            'last_audit': s.date_added,  # placeholder until audit log exists
+            'last_audit': getattr(s, 'last_audit_date', None),
+            'open_ncrs': getattr(s, 'open_ncr_count', 0),
             'risk': s.criticality_level,
         })
     # sort overdue first
@@ -1320,6 +1425,11 @@ def audit_management(request):
     if status_f:
         rows = [r for r in rows if r['status'] == status_f]
 
+    recent_audits = list(SupplierAudit.objects.select_related('supplier', 'recorded_by').order_by('-audit_date', '-created_at')[:30])
+    selected_audits = [a for a in recent_audits if selected and a.supplier_id == selected['supplier'].pk]
+    if selected and not selected_audits:
+        selected_audits = list(SupplierAudit.objects.filter(supplier=selected['supplier']).order_by('-audit_date')[:10])
+
     return render(request, 'suppliers/audit_management.html', {
         'under_program': under_program,
         'due_30': due_30,
@@ -1327,9 +1437,168 @@ def audit_management(request):
         'on_schedule': on_schedule,
         'rows': rows,
         'selected': selected,
+        'selected_audits': selected_audits,
+        'recent_audits': recent_audits,
+        'audit_result_choices': SupplierAudit.RESULT_CHOICES,
+        'audit_type_choices': SupplierAudit.AUDIT_TYPE_CHOICES,
+        'completed_audits_count': SupplierAudit.objects.count(),
+        'today_iso': today.isoformat(),
         'q': q,
         'type_f': type_f,
         'status_f': status_f,
+    })
+
+
+@login_required
+def ncr_list(request):
+    """NCR / CAPA management page."""
+    import os
+    from datetime import datetime as dt
+
+    today = timezone.now().date()
+
+    if request.method == 'POST':
+        action = request.POST.get('action', '')
+        if not _can_edit_qms(request.user):
+            messages.error(request, 'You do not have permission to modify NCR records.')
+            return redirect('ncr_list')
+
+        if action == 'create_ncr':
+            sid = request.POST.get('supplier_id')
+            supplier = get_object_or_404(Supplier, pk=sid)
+            title = (request.POST.get('title') or '').strip()
+            if not title:
+                messages.error(request, 'NCR title is required.')
+                return redirect('ncr_list')
+
+            year = today.year
+            existing = NCR.objects.filter(ncr_number__startswith=f'NCR-{year}-').count()
+            ncr_number = (request.POST.get('ncr_number') or '').strip() or f'NCR-{year}-{existing + 1:03d}'
+            while NCR.objects.filter(ncr_number=ncr_number).exists():
+                existing += 1
+                ncr_number = f'NCR-{year}-{existing + 1:03d}'
+
+            raised_raw = request.POST.get('raised_date') or ''
+            target_raw = request.POST.get('target_date') or ''
+            audit_id = request.POST.get('audit_id') or None
+            evidence = request.FILES.get('evidence_file')
+            if evidence:
+                ext = os.path.splitext(evidence.name or '')[1].lower()
+                if ext not in ALLOWED_DOC_EXTENSIONS or evidence.size > MAX_DOC_SIZE_BYTES:
+                    messages.error(request, 'Evidence file must be PDF/PNG/JPG/WEBP and under 10 MB.')
+                    return redirect('ncr_list')
+
+            ncr = NCR.objects.create(
+                ncr_number=ncr_number,
+                supplier=supplier,
+                audit_id=int(audit_id) if audit_id else None,
+                raised_date=dt.strptime(raised_raw, '%Y-%m-%d').date() if raised_raw else today,
+                target_date=dt.strptime(target_raw, '%Y-%m-%d').date() if target_raw else (today + timedelta(days=30)),
+                source=request.POST.get('source', 'SUPPLIER_AUDIT'),
+                severity=request.POST.get('severity', 'LEVEL_2'),
+                status=request.POST.get('status', 'OPEN'),
+                title=title,
+                description=(request.POST.get('description') or '').strip(),
+                root_cause=(request.POST.get('root_cause') or '').strip(),
+                corrective_action=(request.POST.get('corrective_action') or '').strip(),
+                preventive_action=(request.POST.get('preventive_action') or '').strip(),
+                evidence_file=evidence,
+                raised_by=request.user,
+            )
+            log_event('CREATE', instance=ncr, notes=f'NCR raised: {ncr.ncr_number} ({ncr.get_severity_display()})', request=request)
+            messages.success(request, f'{ncr.ncr_number} created for {supplier.asl_number}.')
+            return redirect('ncr_list')
+
+        elif action == 'update_ncr':
+            ncr = get_object_or_404(NCR, pk=request.POST.get('ncr_id'))
+            new_status = request.POST.get('status', ncr.status)
+            if new_status == 'CLOSED' and not _can_approve_qms(request.user):
+                messages.error(request, 'Only DQA or Audit Manager can close an NCR.')
+                return redirect('ncr_list')
+            ncr.status = new_status
+            ncr.severity = request.POST.get('severity', ncr.severity)
+            ncr.root_cause = (request.POST.get('root_cause') or '').strip()
+            ncr.corrective_action = (request.POST.get('corrective_action') or '').strip()
+            ncr.preventive_action = (request.POST.get('preventive_action') or '').strip()
+            ncr.verification_notes = (request.POST.get('verification_notes') or '').strip()
+            target_raw = (request.POST.get('target_date') or '').strip()
+            if target_raw:
+                ncr.target_date = dt.strptime(target_raw, '%Y-%m-%d').date()
+            if new_status == 'CLOSED' and not ncr.closed_date:
+                ncr.closed_date = today
+            elif new_status != 'CLOSED':
+                ncr.closed_date = None
+            evidence = request.FILES.get('evidence_file')
+            if evidence:
+                ext = os.path.splitext(evidence.name or '')[1].lower()
+                if ext not in ALLOWED_DOC_EXTENSIONS or evidence.size > MAX_DOC_SIZE_BYTES:
+                    messages.error(request, 'Evidence file must be PDF/PNG/JPG/WEBP and under 10 MB.')
+                    return redirect('ncr_list')
+                ncr.evidence_file = evidence
+            ncr.save()
+            log_event('UPDATE', instance=ncr, notes=f'NCR updated: status={ncr.status}', request=request)
+            messages.success(request, f'{ncr.ncr_number} updated ({ncr.get_status_display()}).')
+            return redirect('ncr_list')
+
+        elif action == 'delete_ncr':
+            if not _can_approve_qms(request.user):
+                messages.error(request, 'Only DQA or Audit Manager can delete NCR records.')
+                return redirect('ncr_list')
+            ncr = get_object_or_404(NCR, pk=request.POST.get('ncr_id'))
+            num = ncr.ncr_number
+            ncr.delete()
+            messages.success(request, f'{num} deleted.')
+            return redirect('ncr_list')
+
+    all_ncrs = list(NCR.objects.select_related('supplier', 'audit', 'raised_by').all())
+    total_ncrs = len(all_ncrs)
+    open_ncrs = sum(1 for n in all_ncrs if n.status != 'CLOSED')
+    overdue_ncrs = sum(1 for n in all_ncrs if n.is_overdue)
+    critical_ncrs = sum(1 for n in all_ncrs if n.severity == 'LEVEL_1' and n.status != 'CLOSED')
+    closed_ncrs = sum(1 for n in all_ncrs if n.status == 'CLOSED')
+
+    q = (request.GET.get('q') or '').strip()
+    status_f = request.GET.get('status', '')
+    severity_f = request.GET.get('severity', '')
+    source_f = request.GET.get('source', '')
+
+    filtered = all_ncrs
+    if q:
+        ql = q.lower()
+        filtered = [
+            n for n in filtered
+            if ql in n.ncr_number.lower() or ql in n.title.lower()
+            or ql in n.supplier.name.lower() or ql in n.supplier.asl_number.lower()
+        ]
+    if status_f == 'OVERDUE':
+        filtered = [n for n in filtered if n.is_overdue]
+    elif status_f:
+        filtered = [n for n in filtered if n.status == status_f]
+    if severity_f:
+        filtered = [n for n in filtered if n.severity == severity_f]
+    if source_f:
+        filtered = [n for n in filtered if n.source == source_f]
+
+    return render(request, 'suppliers/ncr_list.html', {
+        'ncrs': filtered,
+        'suppliers': Supplier.objects.all().order_by('asl_number'),
+        'recent_audits': SupplierAudit.objects.select_related('supplier').order_by('-audit_date')[:50],
+        'total_ncrs': total_ncrs,
+        'open_ncrs': open_ncrs,
+        'overdue_ncrs': overdue_ncrs,
+        'critical_ncrs': critical_ncrs,
+        'closed_ncrs': closed_ncrs,
+        'status_choices': NCR.STATUS_CHOICES,
+        'severity_choices': NCR.SEVERITY_CHOICES,
+        'source_choices': NCR.SOURCE_CHOICES,
+        'q': q,
+        'status_f': status_f,
+        'severity_f': severity_f,
+        'source_f': source_f,
+        'today_iso': today.isoformat(),
+        'default_target_iso': (today + timedelta(days=30)).isoformat(),
+        'can_edit': _can_edit_qms(request.user),
+        'can_approve': _can_approve_qms(request.user),
     })
 
 

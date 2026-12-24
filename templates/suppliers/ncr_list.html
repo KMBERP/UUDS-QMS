@@ -1,0 +1,323 @@
+{% extends "base.html" %}
+{% block title %}NCR / CAPA Management{% endblock %}
+{% block topbar_theme %}theme-alerts{% endblock %}
+{% block page_header %}
+<h1><i class="bi bi-exclamation-octagon text-danger"></i> NCR / CAPA Management</h1>
+<div class="sub">Non-Conformance Reports, Root Cause (5-Why), Corrective &amp; Preventive Actions · GCAA / ISO 9001</div>
+{% endblock %}
+
+{% block content %}
+<style>
+.ncr-kpi-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:14px}
+.ncr-kpi{
+  background:rgba(14,21,37,0.65);border:1px solid rgba(0,242,254,0.22);border-radius:14px;
+  padding:14px 16px;display:flex;align-items:center;gap:14px;
+  backdrop-filter:blur(12px);box-shadow:0 6px 20px rgba(0,0,0,.22);transition:.2s ease;
+}
+.ncr-kpi:hover{transform:translateY(-2px);border-color:rgba(0,242,254,0.45)}
+.ncr-kpi-val{font-family:'Rajdhani',sans-serif;font-size:28px;font-weight:700;line-height:1;color:#fff}
+.ncr-kpi-lbl{font-size:12px;color:#94a3b8;margin-top:3px;font-weight:600}
+.ncr-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 14px;margin-bottom:14px}
+.ncr-sev-LEVEL_1{background:rgba(255,46,99,0.16);border:1px solid rgba(255,46,99,0.55);color:#FF2E63}
+.ncr-sev-LEVEL_2{background:rgba(255,158,0,0.16);border:1px solid rgba(255,158,0,0.55);color:#FF9E00}
+.ncr-sev-OBS{background:rgba(0,242,254,0.15);border:1px solid rgba(0,242,254,0.5);color:#00F2FE}
+.ncr-st-OPEN{background:rgba(255,46,99,0.15);border:1px solid rgba(255,46,99,0.5);color:#FF2E63}
+.ncr-st-ROOT_CAUSE{background:rgba(255,158,0,0.15);border:1px solid rgba(255,158,0,0.5);color:#FF9E00}
+.ncr-st-PENDING_VERIFICATION{background:rgba(181,23,158,0.18);border:1px solid rgba(181,23,158,0.55);color:#E879F9}
+.ncr-st-CLOSED{background:rgba(0,245,160,0.15);border:1px solid rgba(0,245,160,0.5);color:#00F5A0}
+@media(max-width:1200px){.ncr-kpi-grid{grid-template-columns:repeat(2,1fr)}}
+</style>
+
+<div class="ncr-kpi-grid">
+  <div class="ncr-kpi">
+    <div class="qms-kpi-icon icon-blue"><i class="bi bi-clipboard2-pulse"></i></div>
+    <div><div class="ncr-kpi-val">{{ total_ncrs }}</div><div class="ncr-kpi-lbl">Total NCRs</div></div>
+  </div>
+  <div class="ncr-kpi">
+    <div class="qms-kpi-icon icon-orange"><i class="bi bi-folder-symlink"></i></div>
+    <div><div class="ncr-kpi-val">{{ open_ncrs }}</div><div class="ncr-kpi-lbl">Open / In Progress</div></div>
+  </div>
+  <div class="ncr-kpi">
+    <div class="qms-kpi-icon icon-red"><i class="bi bi-exclamation-triangle"></i></div>
+    <div><div class="ncr-kpi-val">{{ critical_ncrs }}</div><div class="ncr-kpi-lbl">Critical (Level 1)</div></div>
+  </div>
+  <div class="ncr-kpi">
+    <div class="qms-kpi-icon icon-purple"><i class="bi bi-clock-history"></i></div>
+    <div><div class="ncr-kpi-val">{{ overdue_ncrs }}</div><div class="ncr-kpi-lbl">Overdue</div></div>
+  </div>
+  <div class="ncr-kpi">
+    <div class="qms-kpi-icon icon-green"><i class="bi bi-check2-circle"></i></div>
+    <div><div class="ncr-kpi-val">{{ closed_ncrs }}</div><div class="ncr-kpi-lbl">Closed</div></div>
+  </div>
+</div>
+
+<div class="asl-card ncr-toolbar">
+  <form method="get" class="d-flex flex-wrap gap-2 align-items-center flex-grow-1">
+    <div class="asl-search" style="max-width:300px;min-width:180px">
+      <i class="bi bi-search"></i>
+      <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Search NCR #, title, supplier...">
+    </div>
+    <select name="status" class="form-select form-select-sm" style="width:165px" onchange="this.form.submit()">
+      <option value="">All Statuses</option>
+      <option value="OVERDUE" {% if status_f == 'OVERDUE' %}selected{% endif %}>Overdue Only</option>
+      {% for val, label in status_choices %}
+      <option value="{{ val }}" {% if status_f == val %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <select name="severity" class="form-select form-select-sm" style="width:160px" onchange="this.form.submit()">
+      <option value="">All Severities</option>
+      {% for val, label in severity_choices %}
+      <option value="{{ val }}" {% if severity_f == val %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <select name="source" class="form-select form-select-sm" style="width:160px" onchange="this.form.submit()">
+      <option value="">All Sources</option>
+      {% for val, label in source_choices %}
+      <option value="{{ val }}" {% if source_f == val %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <a href="{% url 'ncr_list' %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-clockwise me-1"></i>Clear</a>
+  </form>
+  {% if can_edit %}
+  <button type="button" class="btn btn-sm btn-primary px-3" data-bs-toggle="modal" data-bs-target="#newNcrModal">
+    <i class="bi bi-plus-lg me-1"></i> Raise NCR
+  </button>
+  {% endif %}
+</div>
+
+<div class="asl-card">
+  <div class="table-responsive">
+    <table class="table asl-table align-middle mb-0">
+      <thead>
+        <tr>
+          <th>NCR #</th>
+          <th>Supplier</th>
+          <th>Title</th>
+          <th>Source</th>
+          <th>Severity</th>
+          <th>Raised</th>
+          <th>Target</th>
+          <th>Status</th>
+          <th class="text-end">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for n in ncrs %}
+        <tr>
+          <td><span class="asl-number">{{ n.ncr_number }}</span></td>
+          <td>
+            <div class="fw-semibold">{{ n.supplier.asl_number }} – {{ n.supplier.name|truncatechars:26 }}</div>
+            {% if n.audit %}<div class="small text-muted">Audit: {{ n.audit.audit_date|date:"d M Y" }}</div>{% endif %}
+          </td>
+          <td style="max-width:240px;white-space:normal">{{ n.title }}</td>
+          <td class="small">{{ n.get_source_display }}</td>
+          <td><span class="asl-badge ncr-sev-{{ n.severity }}">{{ n.get_severity_display }}</span></td>
+          <td class="small">{{ n.raised_date|date:"d M Y" }}</td>
+          <td class="small {% if n.is_overdue %}text-danger fw-bold{% endif %}">
+            {% if n.target_date %}{{ n.target_date|date:"d M Y" }}{% else %}—{% endif %}
+            {% if n.is_overdue %}<div style="font-size:10px">OVERDUE</div>{% endif %}
+          </td>
+          <td><span class="asl-badge ncr-st-{{ n.status }}">{{ n.get_status_display }}</span></td>
+          <td class="text-end">
+            <button type="button" class="btn btn-sm btn-outline-primary py-1 px-2 edit-ncr-btn"
+                    data-bs-toggle="modal" data-bs-target="#editNcrModal"
+                    data-id="{{ n.pk }}"
+                    data-num="{{ n.ncr_number }}"
+                    data-title="{{ n.title }}"
+                    data-supplier="{{ n.supplier.asl_number }} – {{ n.supplier.name }}"
+                    data-severity="{{ n.severity }}"
+                    data-status="{{ n.status }}"
+                    data-target="{% if n.target_date %}{{ n.target_date|date:'Y-m-d' }}{% endif %}"
+                    data-desc="{{ n.description }}"
+                    data-rc="{{ n.root_cause }}"
+                    data-ca="{{ n.corrective_action }}"
+                    data-pa="{{ n.preventive_action }}"
+                    data-ver="{{ n.verification_notes }}">
+              <i class="bi bi-pencil-square"></i> {% if can_edit %}Update{% else %}View{% endif %}
+            </button>
+            {% if can_approve %}
+            <form method="post" class="d-inline" onsubmit="return confirm('Delete {{ n.ncr_number }}?');">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="delete_ncr">
+              <input type="hidden" name="ncr_id" value="{{ n.pk }}">
+              <button type="submit" class="btn btn-sm btn-outline-danger py-1 px-2"><i class="bi bi-trash"></i></button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="9" class="text-center text-muted py-5">No NCR reports recorded yet. Click <strong>Raise NCR</strong> to add one.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Raise NCR Modal -->
+<div class="modal fade" id="newNcrModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <form method="post" enctype="multipart/form-data" class="modal-content">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="create_ncr">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold"><i class="bi bi-exclamation-octagon text-danger me-2"></i>Raise New NCR / CAPA</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Supplier *</label>
+            <select name="supplier_id" class="form-select form-select-sm" required>
+              <option value="">— Select supplier —</option>
+              {% for s in suppliers %}
+              <option value="{{ s.pk }}">{{ s.asl_number }} – {{ s.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Link to Audit (optional)</label>
+            <select name="audit_id" class="form-select form-select-sm">
+              <option value="">— None —</option>
+              {% for a in recent_audits %}
+              <option value="{{ a.pk }}">{{ a.supplier.asl_number }} · {{ a.audit_date|date:"d M Y" }} ({{ a.get_result_display }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Source</label>
+            <select name="source" class="form-select form-select-sm">
+              {% for val, label in source_choices %}<option value="{{ val }}">{{ label }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Severity</label>
+            <select name="severity" class="form-select form-select-sm">
+              {% for val, label in severity_choices %}<option value="{{ val }}" {% if val == 'LEVEL_2' %}selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Target Closure Date</label>
+            <input type="date" name="target_date" value="{{ default_target_iso }}" class="form-control form-control-sm">
+          </div>
+          <div class="col-12">
+            <label class="form-label small fw-semibold">Title / Finding Summary *</label>
+            <input type="text" name="title" class="form-control form-control-sm" placeholder="e.g. Missing EASA Form 1 release certificate on batch #123" required>
+          </div>
+          <div class="col-12">
+            <label class="form-label small fw-semibold">Description / Evidence Details</label>
+            <textarea name="description" rows="2" class="form-control form-control-sm"></textarea>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Root Cause (5-Why)</label>
+            <textarea name="root_cause" rows="2" class="form-control form-control-sm"></textarea>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Corrective Action (CAPA)</label>
+            <textarea name="corrective_action" rows="2" class="form-control form-control-sm"></textarea>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Preventive Action</label>
+            <textarea name="preventive_action" rows="2" class="form-control form-control-sm"></textarea>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Evidence Attachment (PDF/Image, max 10 MB)</label>
+            <input type="file" name="evidence_file" accept=".pdf,.png,.jpg,.jpeg,.webp" class="form-control form-control-sm">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm px-3">Create NCR</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Update NCR Modal -->
+<div class="modal fade" id="editNcrModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <form method="post" enctype="multipart/form-data" class="modal-content">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="update_ncr">
+      <input type="hidden" name="ncr_id" id="editNcrId">
+      <div class="modal-header">
+        <div>
+          <h5 class="modal-title fw-bold" id="editNcrHeader">NCR Details</h5>
+          <div class="small text-muted" id="editNcrSub"></div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Status</label>
+            <select name="status" id="editNcrStatus" class="form-select form-select-sm">
+              {% for val, label in status_choices %}<option value="{{ val }}">{{ label }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Severity</label>
+            <select name="severity" id="editNcrSeverity" class="form-select form-select-sm">
+              {% for val, label in severity_choices %}<option value="{{ val }}">{{ label }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Target Closure Date</label>
+            <input type="date" name="target_date" id="editNcrTarget" class="form-control form-control-sm">
+          </div>
+          <div class="col-12">
+            <label class="form-label small fw-semibold">Description</label>
+            <div class="p-2 rounded bg-light small" id="editNcrDesc">—</div>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Root Cause (5-Why)</label>
+            <textarea name="root_cause" id="editNcrRc" rows="2" class="form-control form-control-sm"></textarea>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Corrective Action</label>
+            <textarea name="corrective_action" id="editNcrCa" rows="2" class="form-control form-control-sm"></textarea>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Preventive Action</label>
+            <textarea name="preventive_action" id="editNcrPa" rows="2" class="form-control form-control-sm"></textarea>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">QA Verification Notes</label>
+            <textarea name="verification_notes" id="editNcrVer" rows="2" class="form-control form-control-sm"></textarea>
+          </div>
+          {% if can_edit %}
+          <div class="col-12">
+            <label class="form-label small fw-semibold">Upload Updated Evidence (optional)</label>
+            <input type="file" name="evidence_file" accept=".pdf,.png,.jpg,.jpeg,.webp" class="form-control form-control-sm">
+          </div>
+          {% endif %}
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Close</button>
+        {% if can_edit %}
+        <button type="submit" class="btn btn-primary btn-sm px-3">Save Changes</button>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('.edit-ncr-btn').forEach(btn => {
+  btn.addEventListener('click', function() {
+    document.getElementById('editNcrId').value = this.dataset.id;
+    document.getElementById('editNcrHeader').textContent = this.dataset.num + ' – ' + this.dataset.title;
+    document.getElementById('editNcrSub').textContent = this.dataset.supplier;
+    document.getElementById('editNcrStatus').value = this.dataset.status;
+    document.getElementById('editNcrSeverity').value = this.dataset.severity;
+    document.getElementById('editNcrTarget').value = this.dataset.target || '';
+    document.getElementById('editNcrDesc').textContent = this.dataset.desc || '—';
+    document.getElementById('editNcrRc').value = this.dataset.rc || '';
+    document.getElementById('editNcrCa').value = this.dataset.ca || '';
+    document.getElementById('editNcrPa').value = this.dataset.pa || '';
+    document.getElementById('editNcrVer').value = this.dataset.ver || '';
+  });
+});
+</script>
+{% endblock %}

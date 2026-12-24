@@ -605,3 +605,114 @@ class EmailTemplate(models.Model):
 
     def __str__(self):
         return self.title
+
+
+class SupplierAudit(models.Model):
+    """Completed supplier audit results (UUDS-QP-05 / GCAA)."""
+
+    RESULT_CHOICES = [
+        ('SATISFACTORY', 'Satisfactory'),
+        ('CONDITIONAL', 'Conditional / Findings Open'),
+        ('UNSATISFACTORY', 'Unsatisfactory'),
+    ]
+
+    AUDIT_TYPE_CHOICES = [
+        ('ONSITE', 'On-site Audit'),
+        ('DESKTOP', 'Desktop Audit'),
+        ('FOLLOW_UP', 'Follow-up Audit'),
+    ]
+
+    supplier = models.ForeignKey(Supplier, on_delete=models.CASCADE, related_name='audit_records')
+    audit_date = models.DateField(default=timezone.now)
+    audit_type = models.CharField(max_length=20, choices=AUDIT_TYPE_CHOICES, default='DESKTOP')
+    lead_auditor = models.CharField(max_length=150, blank=True)
+    scope = models.CharField(max_length=255, blank=True)
+    result = models.CharField(max_length=20, choices=RESULT_CHOICES, default='SATISFACTORY')
+    findings_major = models.PositiveSmallIntegerField('Major Findings', default=0)
+    findings_minor = models.PositiveSmallIntegerField('Minor Findings', default=0)
+    observations = models.PositiveSmallIntegerField('Observations', default=0)
+    summary = models.TextField(blank=True)
+    report_file = models.FileField(upload_to='audit_reports/%Y/%m/', blank=True, null=True)
+    next_audit_due = models.DateField(null=True, blank=True)
+    recorded_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name='audits_recorded'
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-audit_date', '-created_at']
+        verbose_name = 'Supplier Audit Result'
+        verbose_name_plural = 'Supplier Audit Results'
+
+    def __str__(self):
+        return f"{self.supplier.asl_number} – {self.audit_date} ({self.get_result_display()})"
+
+    @property
+    def total_findings(self):
+        return self.findings_major + self.findings_minor + self.observations
+
+
+class NCR(models.Model):
+    """Non-Conformance Report (NCR) & CAPA tracking."""
+
+    SOURCE_CHOICES = [
+        ('SUPPLIER_AUDIT', 'Supplier Audit'),
+        ('INCOMING', 'Incoming Inspection'),
+        ('KPI', 'KPI Performance'),
+        ('INTERNAL', 'Internal Audit'),
+        ('CUSTOMER', 'Customer Feedback'),
+    ]
+
+    SEVERITY_CHOICES = [
+        ('LEVEL_1', 'Level 1 – Critical'),
+        ('LEVEL_2', 'Level 2 – Major'),
+        ('OBS', 'Observation'),
+    ]
+
+    STATUS_CHOICES = [
+        ('OPEN', 'Open'),
+        ('ROOT_CAUSE', 'Root Cause / CAPA'),
+        ('PENDING_VERIFICATION', 'Pending QA Verification'),
+        ('CLOSED', 'Closed'),
+    ]
+
+    ncr_number = models.CharField('NCR Number', max_length=30, unique=True)
+    supplier = models.ForeignKey(Supplier, on_delete=models.CASCADE, related_name='ncrs')
+    audit = models.ForeignKey(
+        SupplierAudit, on_delete=models.SET_NULL, null=True, blank=True, related_name='ncrs'
+    )
+    raised_date = models.DateField(default=timezone.now)
+    target_date = models.DateField(null=True, blank=True)
+    closed_date = models.DateField(null=True, blank=True)
+    source = models.CharField(max_length=20, choices=SOURCE_CHOICES, default='SUPPLIER_AUDIT')
+    severity = models.CharField(max_length=20, choices=SEVERITY_CHOICES, default='LEVEL_2')
+    status = models.CharField(max_length=25, choices=STATUS_CHOICES, default='OPEN')
+    title = models.CharField(max_length=200)
+    description = models.TextField(blank=True)
+    root_cause = models.TextField('Root Cause (5-Why)', blank=True)
+    corrective_action = models.TextField(blank=True)
+    preventive_action = models.TextField(blank=True)
+    verification_notes = models.TextField('QA Verification Notes', blank=True)
+    evidence_file = models.FileField(upload_to='ncr_evidence/%Y/%m/', blank=True, null=True)
+    raised_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name='ncrs_raised'
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-raised_date', '-created_at']
+        verbose_name = 'NCR / CAPA'
+        verbose_name_plural = 'NCR / CAPA Reports'
+
+    def __str__(self):
+        return f"{self.ncr_number} – {self.supplier.asl_number} ({self.get_status_display()})"
+
+    @property
+    def is_overdue(self):
+        return bool(
+            self.status != 'CLOSED'
+            and self.target_date
+            and self.target_date < timezone.now().date()
+        )

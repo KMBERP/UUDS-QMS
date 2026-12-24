@@ -38,6 +38,7 @@ urlpatterns = [
     path('kpi-collection-form/', supplier_views.generate_kpi_form, name='generate_kpi_form'),
     path('bulk-import-kpi/', supplier_views.bulk_import_kpi, name='bulk_import_kpi'),
     path('audits/', supplier_views.audit_management, name='audit_management'),
+    path('ncr/', supplier_views.ncr_list, name='ncr_list'),
     path('api/supplier-history/<int:pk>/', supplier_views.supplier_history_api, name='supplier_history_api'),
     path('history/', supplier_views.system_history, name='system_history'),
     path('settings/', system_settings, name='system_settings'),

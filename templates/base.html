@@ -359,12 +359,14 @@
       <a href="{% url 'audit_management' %}" class="{% if request.resolver_match.url_name == 'audit_management' %}active{% endif %}">
         <i class="bi bi-clipboard2-check nav-icon-purple"></i> Audits
       </a>
+      <a href="{% url 'ncr_list' %}" class="{% if request.resolver_match.url_name == 'ncr_list' %}active{% endif %}">
+        <i class="bi bi-exclamation-octagon nav-icon-red"></i> NCR / CAPA
+      </a>
       <a href="{% url 'notifications' %}" class="{% if request.resolver_match.url_name == 'notifications' %}active{% endif %}">
         <i class="bi bi-bell nav-icon-amber"></i> Alerts & Emails
       </a>
       <div class="nav-section nav-section-soon" title="Coming Soon">Quality Modules <span class="soon-badge">Soon</span></div>
       <a href="#" class="module-soon" title="Internal Audit — Coming Soon"><i class="bi bi-search nav-icon-blue"></i> Internal Audit</a>
-      <a href="#" class="module-soon" title="NCR / CAPA — Coming Soon"><i class="bi bi-exclamation-octagon nav-icon-red"></i> NCR / CAPA</a>
       <a href="#" class="module-soon" title="Controlled Documents — Coming Soon"><i class="bi bi-folder2-open nav-icon-amber"></i> Controlled Docs</a>
       <a href="#" class="module-soon" title="Training — Coming Soon"><i class="bi bi-mortarboard nav-icon-purple"></i> Training</a>
       <a href="#" class="module-soon" title="Quality Notice — Coming Soon"><i class="bi bi-megaphone nav-icon-pink"></i> Quality Notice</a>

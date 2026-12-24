@@ -378,11 +378,20 @@
         <option value="ENHANCED" {% if status_f == "ENHANCED" %}selected{% endif %}>Enhanced</option>
         <option value="SUSPENDED" {% if status_f == "SUSPENDED" %}selected{% endif %}>Suspended</option>
       </select>
-      <select name="scope" class="form-select form-select-sm asl-auto-filter" style="width:130px">
+      <select name="scope" class="form-select form-select-sm asl-auto-filter" style="width:125px">
         <option value="">All Scope</option>
         {% for val,label in scopes %}
         <option value="{{ val }}" {% if scope_f == val %}selected{% endif %}>{{ label }}</option>
         {% endfor %}
+      </select>
+      <select name="expiry" class="form-select form-select-sm asl-auto-filter" style="width:145px">
+        <option value="">All Expiry</option>
+        <option value="expired" {% if expiry_f == "expired" %}selected{% endif %}>Expired</option>
+        <option value="30" {% if expiry_f == "30" %}selected{% endif %}>Expiring ≤ 30 Days</option>
+        <option value="60" {% if expiry_f == "60" %}selected{% endif %}>Expiring ≤ 60 Days</option>
+        <option value="90" {% if expiry_f == "90" %}selected{% endif %}>Expiring ≤ 90 Days</option>
+        <option value="valid" {% if expiry_f == "valid" %}selected{% endif %}>Valid (&gt;90 Days)</option>
+        <option value="none" {% if expiry_f == "none" %}selected{% endif %}>No Expiry Date</option>
       </select>
       <a href="{% url 'supplier_list' %}" class="btn btn-outline-secondary asl-btn"><i class="bi bi-arrow-clockwise me-1"></i> Clear</a>
     </form>
@@ -400,7 +409,7 @@
           <thead>
             <tr>
               <th>ASL No.</th><th>Supplier Name</th><th>Location</th><th>Service</th>
-              <th>Scope</th><th>Status</th><th>Expiry</th><th>Criticality</th><th></th>
+              <th>Scope</th><th>Status</th><th>Last Audit</th><th>Expiry</th><th>Criticality</th><th></th>
             </tr>
           </thead>
           <tbody>
@@ -429,6 +438,9 @@
               {% else %}<span class="asl-badge badge-suspended">{{ supplier.get_status_display }}</span>{% endif %}
             </td>
             <td>
+              <span class="small">{% if supplier.last_audit_date %}{{ supplier.last_audit_date|date:"d M Y" }}{% else %}—{% endif %}</span>
+            </td>
+            <td>
               <span {% if supplier.days_to_expiry is not None and supplier.days_to_expiry < 0 %}class="expired-date"{% endif %}>
                 {% if supplier.date_expiry %}{{ supplier.date_expiry|date:"d M Y" }}{% else %}—{% endif %}
               </span>
@@ -442,7 +454,7 @@
             <td><i class="bi bi-chevron-right text-muted"></i></td>
           </tr>
           {% empty %}
-          <tr><td colspan="9" class="text-center text-muted py-5">No approved suppliers found.</td></tr>
+          <tr><td colspan="10" class="text-center text-muted py-5">No approved suppliers found.</td></tr>
           {% endfor %}
           </tbody>
         </table>
