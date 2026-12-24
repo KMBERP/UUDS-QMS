@@ -1342,10 +1342,14 @@ def bulk_import_kpi(request):
     result = None
     if request.method == 'POST' and request.FILES.get('file'):
         import openpyxl
+        from datetime import date as date_cls
         from decimal import Decimal
         f = request.FILES['file']
         period = request.POST.get('period', 'Q2')
         year = int(request.POST.get('year', 2026))
+        sm, sd, em, ed = QUARTER_DATES.get(period, (1, 1, 4, 30))
+        period_start = date_cls(year, sm, sd)
+        period_end = date_cls(year, em, ed)
         try:
             wb = openpyxl.load_workbook(f, data_only=True)
             ws = wb.active
@@ -1358,19 +1362,18 @@ def bulk_import_kpi(request):
                 if not supplier:
                     skipped += 1
                     continue
+
                 # Columns: No, ASL, Name, Orders, Deliveries, OnTime, Late, Responses, Rejections, Compliance, Dependency, Remarks
                 def num(v):
-                    try:
-                        return float(v)
-                    except (TypeError, ValueError):
+                    if v is None:
                         return None
-                deliveries = num(row[4]) if len(row) > 4 else None
-                ontime = num(row[5]) if len(row) > 5 else None
-                late = num(row[6]) if len(row) > 6 else None
-                responses = num(row[7]) if len(row) > 7 else None
-                rejections = num(row[8]) if len(row) > 8 else None
-                dependency_raw = num(row[10]) if len(row) > 10 else None
-                remarks = str(row[11]).strip() if len(row) > 11 and row[11] else ''
+                    s = str(v).strip().replace('%', '')
+                    if not s or s.upper() in ('N/A', 'NA', '-', '—'):
+                        return None
+                    try:
+                        return float(s)
+                    except ValueError:
+                        return None
 
                 def score_pct(pct, higher_better=True):
                     if pct is None:
@@ -1381,29 +1384,33 @@ def bulk_import_kpi(request):
                         if pct >= 80: return Decimal('3')
                         if pct >= 70: return Decimal('2')
                         return Decimal('1')
-                    # rejection rate - lower better
                     if pct <= 0: return Decimal('5')
                     if pct < 1: return Decimal('4')
                     if pct < 2: return Decimal('3')
                     if pct < 5: return Decimal('2')
                     return Decimal('1')
 
-                delivery_score = None
-                if ontime is not None and deliveries and deliveries > 0:
-                    delivery_score = score_pct(ontime / deliveries * 100)
-                elif ontime is not None and late is not None and (ontime + late) > 0:
-                    delivery_score = score_pct(ontime / (ontime + late) * 100)
+                def parse_kpi_score(val, higher_better=True):
+                    if val is None or val <= 0:
+                        return None
+                    if 1 <= val <= 5:
+                        return Decimal(str(round(val, 1)))
+                    if val <= 100:
+                        return score_pct(val, higher_better=higher_better)
+                    return None
 
-                rejection_score = None
-                if rejections is not None and deliveries and deliveries > 0:
-                    rejection_score = score_pct(rejections / deliveries * 100, higher_better=False)
-                elif rejections is not None and rejections == 0:
-                    rejection_score = Decimal('5')
+                ontime = num(row[5]) if len(row) > 5 else None
+                responses = num(row[7]) if len(row) > 7 else None
+                rejections = num(row[8]) if len(row) > 8 else None
+                compliance_raw = num(row[9]) if len(row) > 9 else None
+                dependency_raw = num(row[10]) if len(row) > 10 else None
+                remarks = str(row[11]).strip() if len(row) > 11 and row[11] else ''
 
-                # compliance - if blank leave N/A; if number treat as %
-                compliance_score = score_pct(num(row[9])) if len(row) > 9 else None
-                response_score = score_pct(responses) if responses is not None and responses <= 100 else (Decimal(str(min(5, max(1, responses)))) if responses and responses <= 5 else None)
-                dependency_score = Decimal(str(min(5, max(1, dependency_raw)))) if dependency_raw and 1 <= dependency_raw <= 5 else None
+                compliance_score = parse_kpi_score(compliance_raw)
+                rejection_score = parse_kpi_score(rejections, higher_better=False)
+                delivery_score = parse_kpi_score(ontime)
+                response_score = parse_kpi_score(responses)
+                dependency_score = Decimal(str(round(dependency_raw, 1))) if dependency_raw and 1 <= dependency_raw <= 5 else None
 
                 if all(x is None for x in [compliance_score, rejection_score, delivery_score, response_score, dependency_score]):
                     skipped += 1
@@ -1412,6 +1419,8 @@ def bulk_import_kpi(request):
                 obj, was_created = Assessment.objects.update_or_create(
                     supplier=supplier, period=period, year=year,
                     defaults={
+                        'period_start': period_start,
+                        'period_end': period_end,
                         'compliance_score': compliance_score,
                         'rejection_score': rejection_score,
                         'delivery_score': delivery_score,
@@ -1423,7 +1432,6 @@ def bulk_import_kpi(request):
                 )
                 created += 1 if was_created else 0
                 updated += 0 if was_created else 1
-            result = {'created': created, 'updated': updated, 'skipped': skipped}
             log_event(
                 'IMPORT',
                 model_name='Assessment',
@@ -1433,7 +1441,8 @@ def bulk_import_kpi(request):
                 changes={'created': created, 'updated': updated, 'skipped': skipped, 'period': period, 'year': year, 'file': f.name},
                 request=request,
             )
-            messages.success(request, f'Bulk import: {created} created, {updated} updated, {skipped} skipped.')
+            messages.success(request, f'Bulk import ({period} {year}): {created} created, {updated} updated, {skipped} skipped.')
+            return redirect(f"{reverse('assessment_list')}?period={period}&year={year}")
         except Exception as e:
             messages.error(request, f'Import failed: {e}')
     return render(request, 'suppliers/bulk_import.html', {'result': result})
