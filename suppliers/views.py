@@ -188,8 +188,8 @@ def supplier_list(request):
                 if latest else 'Not Assessed'
             ),
             'period': f"{latest['period']} {latest['year']}" if latest else '—',
-            'last_audit': last_aud.strftime('%d %b %Y') if last_aud else '—',
-            'next_due': next_due.strftime('%d %b %Y') if next_due else '—',
+            'last_audit': last_aud.strftime('%d-%b-%Y') if last_aud else '—',
+            'next_due': next_due.strftime('%d-%b-%Y') if next_due else '—',
             'audit_status': (
                 'Overdue' if next_due and next_due < today else
                 ('Due Soon' if next_due and (next_due - today).days <= 30 else 'Scheduled')
@@ -197,8 +197,8 @@ def supplier_list(request):
             'days_to_expiry': days_exp,
             'docs_count': getattr(s, 'docs_count', 0),
             'open_ncrs': getattr(s, 'open_ncr_count', 0),
-            'approval': s.date_added.strftime('%d %b %Y') if s.date_added else '—',
-            'expiry': s.date_expiry.strftime('%d %b %Y') if s.date_expiry else '—',
+            'approval': s.date_added.strftime('%d-%b-%Y') if s.date_added else '—',
+            'expiry': s.date_expiry.strftime('%d-%b-%Y') if s.date_expiry else '—',
             'criticality': s.criticality_level,
             'criticality_score': s.criticality_score,
             'profile_url': f'/suppliers/{s.pk}/',
@@ -277,6 +277,7 @@ def supplier_detail(request, pk):
             return redirect('supplier_detail', pk=pk)
 
     latest = assessments[0] if assessments else None
+    last_audit = supplier.audit_records.order_by('-audit_date').first()
     return render(request, 'suppliers/detail.html', {
         'supplier': supplier,
         'assessments': assessments,
@@ -284,6 +285,7 @@ def supplier_detail(request, pk):
         'capabilities': capabilities,
         'compliance': compliance,
         'latest': latest,
+        'last_audit': last_audit,
         'doc_type_choices': SupplierDocument.DOC_TYPE_CHOICES,
     })
 
@@ -312,13 +314,21 @@ def _save_capabilities(request, supplier):
 
 
 def _save_documents(request, supplier):
-    """Handle multiple file uploads with extension & size validation."""
+    """Handle multiple file uploads with extension, size validation & optional expiry date."""
     import os
+    from datetime import datetime as dt
     files = request.FILES.getlist('documents')
     if not files:
         return 0, []
     doc_types = request.POST.getlist('doc_type')
     default_type = doc_types[0] if doc_types else 'OTHER'
+    exp_raw = (request.POST.get('doc_expiry_date') or '').strip()
+    expiry_date = None
+    if exp_raw:
+        try:
+            expiry_date = dt.strptime(exp_raw, '%Y-%m-%d').date()
+        except ValueError:
+            expiry_date = None
     saved = 0
     errors = []
     for i, f in enumerate(files):
@@ -333,6 +343,7 @@ def _save_documents(request, supplier):
         SupplierDocument.objects.create(
             supplier=supplier,
             doc_type=dtype,
+            expiry_date=expiry_date if dtype in ('ISO_CERT', 'REGULATORY') else None,
             file=f,
             original_name=os.path.basename(f.name or ''),
             file_size=f.size,
@@ -579,7 +590,7 @@ def assessment_list(request):
                 'period': f"{a.period} {a.year}",
                 'kpi': str(a.overall_kpi) if a.overall_kpi is not None else None,
                 'band': display_band(a.overall_kpi, a.performance_band),
-                'date': a.evaluation_date.strftime('%d %b %Y') if a.evaluation_date else '',
+                'date': a.evaluation_date.strftime('%d-%b-%Y') if a.evaluation_date else '',
                 'id': a.pk,
             })
 
@@ -1480,7 +1491,7 @@ def ncr_list(request):
 
             raised_raw = request.POST.get('raised_date') or ''
             target_raw = request.POST.get('target_date') or ''
-            audit_id = request.POST.get('audit_id') or None
+            audit_number = (request.POST.get('audit_number') or '').strip()
             evidence = request.FILES.get('evidence_file')
             if evidence:
                 ext = os.path.splitext(evidence.name or '')[1].lower()
@@ -1491,7 +1502,7 @@ def ncr_list(request):
             ncr = NCR.objects.create(
                 ncr_number=ncr_number,
                 supplier=supplier,
-                audit_id=int(audit_id) if audit_id else None,
+                audit_number=audit_number,
                 raised_date=dt.strptime(raised_raw, '%Y-%m-%d').date() if raised_raw else today,
                 target_date=dt.strptime(target_raw, '%Y-%m-%d').date() if target_raw else (today + timedelta(days=30)),
                 source=request.POST.get('source', 'SUPPLIER_AUDIT'),
@@ -1517,6 +1528,7 @@ def ncr_list(request):
                 return redirect('ncr_list')
             ncr.status = new_status
             ncr.severity = request.POST.get('severity', ncr.severity)
+            ncr.audit_number = (request.POST.get('audit_number') or '').strip()
             ncr.root_cause = (request.POST.get('root_cause') or '').strip()
             ncr.corrective_action = (request.POST.get('corrective_action') or '').strip()
             ncr.preventive_action = (request.POST.get('preventive_action') or '').strip()
@@ -1568,6 +1580,7 @@ def ncr_list(request):
         filtered = [
             n for n in filtered
             if ql in n.ncr_number.lower() or ql in n.title.lower()
+            or ql in (n.audit_number or '').lower()
             or ql in n.supplier.name.lower() or ql in n.supplier.asl_number.lower()
         ]
     if status_f == 'OVERDUE':

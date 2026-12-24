@@ -43,7 +43,7 @@
   <div class="head">
     <h1>UUDS AERO — SUPPLIER QUALITY EVALUATION SCORECARD</h1>
     <div class="meta">FORM REF: UUDS-QA-Audit-15 | GCAA CAR-145 COMPLIANCE<br>
-      Evaluation Date: {{ eval_date|date:"d/m/Y" }}{% if period_label %} · Period: {{ period_label }}{% endif %}
+      Evaluation Date: {{ eval_date|date:"d-M-Y" }}{% if period_label %} · Period: {{ period_label }}{% endif %}
     </div>
   </div>
   <div class="box">
@@ -80,8 +80,8 @@
     <div class="sub">
       Current Approval Status: <strong>{{ status }}</strong><br>
       Routine Audit Frequency: Every 2 Years | Surveillance Frequency: Every 4 Months<br>
-      Next 2-Year Audit Due: {% if next_audit %}{{ next_audit|date:"Y-m-d" }}{% else %}—{% endif %}
-      | Next Surveillance Due: {% if next_surv %}{{ next_surv|date:"Y-m-d" }}{% else %}—{% endif %}
+      Next 2-Year Audit Due: {% if next_audit %}{{ next_audit|date:"d-M-Y" }}{% else %}—{% endif %}
+      | Next Surveillance Due: {% if next_surv %}{{ next_surv|date:"d-M-Y" }}{% else %}—{% endif %}
     </div>
   </div>
   <div class="sign">

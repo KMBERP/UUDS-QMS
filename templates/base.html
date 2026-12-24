@@ -338,7 +338,10 @@
 <div class="app-wrapper">
   <aside class="sidebar">
     <div class="sidebar-brand">
-      <div class="logo-circle">UUDS</div>
+      <div class="logo-ring-wrap">
+        <span class="logo-running-ring" aria-hidden="true"></span>
+        <img src="{% static 'img/uuds-sidebar-logo.jpg' %}" alt="UUDS" class="sidebar-logo-img">
+      </div>
       <div>
         <h5>QMS Portal</h5>
         <small>UUDS AERO DWC</small>
@@ -451,7 +454,7 @@ if (window.Chart) {
   const dt = document.getElementById('clockDate');
   const tm = document.getElementById('clockTime');
   if (d) d.textContent = days[now.getDay()];
-  if (dt) dt.textContent = now.getDate() + ' ' + months[now.getMonth()] + ' ' + now.getFullYear();
+  if (dt) dt.textContent = String(now.getDate()).padStart(2,'0') + '-' + months[now.getMonth()] + '-' + now.getFullYear();
   if (tm) {
     let h = now.getHours(), m = now.getMinutes(), s = now.getSeconds();
     const ampm = h >= 12 ? 'PM' : 'AM';
@@ -1042,6 +1045,94 @@ body.theme-dark .qms-site-footer {
   background: rgba(10, 16, 29, 0.88) !important;
   border-top: 1px solid rgba(0, 242, 254, 0.18) !important;
   color: #94A3B8 !important;
+}
+
+/* ============================================================
+   SIDEBAR UUDS LOGO WITH RUNNING CIRCLE + PLAYFUL ICON HOVER
+   ============================================================ */
+.logo-ring-wrap {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  min-width: 52px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  flex-shrink: 0;
+  animation: uudsLogoFloat 3.6s ease-in-out infinite;
+}
+.logo-running-ring {
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, #00F2FE 0deg 80deg, transparent 80deg 140deg, #00F5A0 140deg 210deg, transparent 210deg 270deg, #7C3AED 270deg 340deg, transparent 340deg 360deg);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+  animation: uudsRingSpin 2.8s linear infinite;
+  filter: drop-shadow(0 0 6px rgba(0, 242, 254, 0.7));
+  pointer-events: none;
+}
+.logo-ring-wrap::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  border: 1px dashed rgba(0, 242, 254, 0.45);
+  animation: uudsRingSpinRev 9s linear infinite;
+  pointer-events: none;
+}
+.sidebar-logo-img {
+  position: relative;
+  z-index: 2;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  object-fit: contain;
+  background: #ffffff;
+  padding: 3px;
+  box-shadow: 0 0 12px rgba(0, 242, 254, 0.35);
+  transition: transform 0.35s cubic-bezier(.34, 1.56, .64, 1), box-shadow 0.35s ease;
+}
+.sidebar-brand:hover .sidebar-logo-img {
+  transform: scale(1.12) rotate(-6deg);
+  box-shadow: 0 0 20px rgba(0, 242, 254, 0.75);
+}
+.sidebar-brand:hover .logo-running-ring {
+  animation-duration: 1s;
+}
+@keyframes uudsRingSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes uudsRingSpinRev {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+@keyframes uudsLogoFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2.5px); }
+}
+
+/* Playful ("naughty") sidebar icon hover animation */
+.sidebar-nav a i {
+  display: inline-block;
+  transition: transform 0.25s ease, filter 0.25s ease;
+  transform-origin: center;
+}
+.sidebar-nav a:hover i {
+  animation: navIconNaughty 0.65s cubic-bezier(.36, .07, .19, .97) both;
+  filter: drop-shadow(0 0 8px currentColor);
+}
+@keyframes navIconNaughty {
+  0%   { transform: scale(1) rotate(0deg) translateY(0); }
+  15%  { transform: scale(1.22) rotate(-18deg) translateY(-2px); }
+  30%  { transform: scale(1.28) rotate(16deg) translateY(-3px); }
+  45%  { transform: scale(1.24) rotate(-14deg) translateY(-1px); }
+  60%  { transform: scale(1.2) rotate(10deg) translateY(-2px); }
+  75%  { transform: scale(1.15) rotate(-6deg) translateY(0); }
+  100% { transform: scale(1.14) rotate(0deg) translateY(0); }
 }
 </style>
 </body>

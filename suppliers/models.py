@@ -375,16 +375,15 @@ class SupplierDocument(models.Model):
     """Approval certificates / compliance documents for a supplier."""
 
     DOC_TYPE_CHOICES = [
-        ('EASA_FORM1', 'EASA Form 1'),
-        ('ISO_9001', 'ISO 9001'),
-        ('GCAA_APPROVAL', 'GCAA Approval'),
-        ('POA', 'POA Certificate'),
-        ('AMO', 'AMO Certificate'),
-        ('OTHER', 'Other'),
+        ('ISO_CERT', 'ISO Certificates'),
+        ('RELEASE_DOC', 'Release Documents'),
+        ('REGULATORY', 'Regulatory Approvals'),
+        ('OTHER', 'Others'),
     ]
 
     supplier = models.ForeignKey(Supplier, on_delete=models.CASCADE, related_name='documents')
     doc_type = models.CharField(max_length=20, choices=DOC_TYPE_CHOICES, default='OTHER')
+    expiry_date = models.DateField(null=True, blank=True)
     file = models.FileField(upload_to='supplier_docs/%Y/%m/')
     original_name = models.CharField(max_length=255, blank=True)
     file_size = models.PositiveIntegerField(default=0, help_text='Bytes')
@@ -472,10 +471,10 @@ class SupplierCompliance(models.Model):
         self.has_capability = s.capabilities.exists()
         # Document-based flags
         docs = set(s.documents.values_list('doc_type', flat=True))
-        self.has_easa_form1 = 'EASA_FORM1' in docs
-        self.has_iso_9001 = 'ISO_9001' in docs
-        self.has_gcaa = 'GCAA_APPROVAL' in docs
-        self.has_scope_cert = 'POA' in docs or 'AMO' in docs
+        self.has_easa_form1 = bool({'RELEASE_DOC', 'EASA_FORM1'} & docs)
+        self.has_iso_9001 = bool({'ISO_CERT', 'ISO_9001'} & docs)
+        self.has_gcaa = bool({'REGULATORY', 'GCAA_APPROVAL'} & docs)
+        self.has_scope_cert = bool({'REGULATORY', 'POA', 'AMO'} & docs)
         self.save()
 
     @property
@@ -665,9 +664,9 @@ class NCR(models.Model):
     ]
 
     SEVERITY_CHOICES = [
-        ('LEVEL_1', 'Level 1 – Critical'),
-        ('LEVEL_2', 'Level 2 – Major'),
-        ('OBS', 'Observation'),
+        ('LEVEL_1', 'Level-1'),
+        ('LEVEL_2', 'Level-2'),
+        ('LEVEL_3', 'Level-3'),
     ]
 
     STATUS_CHOICES = [
@@ -682,6 +681,7 @@ class NCR(models.Model):
     audit = models.ForeignKey(
         SupplierAudit, on_delete=models.SET_NULL, null=True, blank=True, related_name='ncrs'
     )
+    audit_number = models.CharField('Audit Number', max_length=60, blank=True)
     raised_date = models.DateField(default=timezone.now)
     target_date = models.DateField(null=True, blank=True)
     closed_date = models.DateField(null=True, blank=True)

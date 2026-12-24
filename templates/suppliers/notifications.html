@@ -521,7 +521,7 @@ html:has(.alerts-page), body:has(.alerts-page){
               <tr data-asl="{{ s.asl_number }}" data-name="{{ s.name }}" data-kpi="" data-urgency="2">
                 <td class="asl">{{ s.asl_number }}</td>
                 <td>{{ s.name|truncatechars:28 }}</td>
-                <td class="fw-semibold" style="color:#c57900">{{ s.date_expiry|date:"d M Y" }}</td>
+                <td class="fw-semibold" style="color:#c57900">{{ s.date_expiry|date:"d-M-Y" }}</td>
                 <td>
                   <div class="actions">
                     <button type="button" class="icon-btn btn-copy" title="Copy email"

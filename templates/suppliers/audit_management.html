@@ -137,9 +137,9 @@
               data-asl="{{ r.supplier.asl_number }}"
               data-type="{{ r.supplier.get_default_audit_type_display }}"
               data-freq="{{ r.supplier.audit_frequency_months }}"
-              data-last="{% if r.last_audit %}{{ r.last_audit|date:'M d, Y' }}{% else %}—{% endif %}"
+              data-last="{% if r.last_audit %}{{ r.last_audit|date:'d-M-Y' }}{% else %}—{% endif %}"
               data-due="{% if r.next_due %}{{ r.next_due|date:'Y-m-d' }}{% endif %}"
-              data-due-display="{% if r.next_due %}{{ r.next_due|date:'M d, Y' }}{% else %}—{% endif %}"
+              data-due-display="{% if r.next_due %}{{ r.next_due|date:'d-M-Y' }}{% else %}—{% endif %}"
               data-status="{{ r.status }}"
               data-loc="{{ r.supplier.get_location_display }}"
               data-days="{% if r.days is not None %}{{ r.days }}{% endif %}"
@@ -151,8 +151,8 @@
               <div class="small text-muted">{{ r.supplier.get_location_display }} supplier · {{ r.supplier.asl_number }}</div>
             </td>
             <td class="small">{{ r.supplier.get_default_audit_type_display }}</td>
-            <td class="small">{% if r.last_audit %}{{ r.last_audit|date:"M d, Y" }}{% else %}—{% endif %}</td>
-            <td class="small {% if r.status == 'Overdue' %}text-danger fw-semibold{% endif %}">{% if r.next_due %}{{ r.next_due|date:"M d, Y" }}{% else %}—{% endif %}</td>
+            <td class="small">{% if r.last_audit %}{{ r.last_audit|date:"d-M-Y" }}{% else %}—{% endif %}</td>
+            <td class="small {% if r.status == 'Overdue' %}text-danger fw-semibold{% endif %}">{% if r.next_due %}{{ r.next_due|date:"d-M-Y" }}{% else %}—{% endif %}</td>
             <td class="small {% if r.days is not None and r.days < 0 %}text-danger fw-bold{% endif %}">{% if r.days is not None %}{{ r.days }}{% else %}—{% endif %}</td>
             <td>
               {% if r.status == 'Overdue' %}<span class="badge-status badge-suspended">Overdue</span>
@@ -207,10 +207,10 @@
           <div class="info-cell"><div class="info-label">Location</div><div class="info-value" id="dLoc">{% if selected %}{{ selected.supplier.get_location_display }} supplier{% else %}—{% endif %}</div></div>
           <div class="info-cell"><div class="info-label">Days until due</div><div class="info-value" id="dDays">{% if selected and selected.days is not None %}{{ selected.days }} days{% else %}—{% endif %}</div></div>
           <div class="info-cell"><div class="info-label">Audit type</div><div class="info-value" id="dType">{% if selected %}{{ selected.supplier.get_default_audit_type_display }}{% else %}—{% endif %}</div></div>
-          <div class="info-cell"><div class="info-label">Last audit</div><div class="info-value" id="dLast">{% if selected and selected.last_audit %}{{ selected.last_audit|date:"M d, Y" }}{% else %}—{% endif %}</div></div>
+          <div class="info-cell"><div class="info-label">Last audit</div><div class="info-value" id="dLast">{% if selected and selected.last_audit %}{{ selected.last_audit|date:"d-M-Y" }}{% else %}—{% endif %}</div></div>
           <div class="info-cell"><div class="info-label">Program status</div><div class="info-value" id="dProgram">{% if selected %}{{ selected.status }}{% else %}—{% endif %}</div></div>
           <div class="info-cell"><div class="info-label">Frequency</div><div class="info-value" id="dFreq">{% if selected %}Every {{ selected.supplier.audit_frequency_months }} months{% else %}—{% endif %}</div></div>
-          <div class="info-cell"><div class="info-label">Next due (calculated)</div><div class="info-value" id="dDue">{% if selected and selected.next_due %}{{ selected.next_due|date:"M d, Y" }}{% else %}—{% endif %}</div></div>
+          <div class="info-cell"><div class="info-label">Next due (calculated)</div><div class="info-value" id="dDue">{% if selected and selected.next_due %}{{ selected.next_due|date:"d-M-Y" }}{% else %}—{% endif %}</div></div>
           <div class="info-cell"><div class="info-label">Risk level</div><div class="info-value" id="dRisk">{% if selected %}<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:{% if selected.risk == 'HIGH' %}#ef4444{% elif selected.risk == 'MEDIUM' %}#f5b301{% else %}#22c55e{% endif %};margin-right:6px"></span>{{ selected.risk|title }}{% else %}—{% endif %}</div></div>
         </div>
       </div>
@@ -221,13 +221,13 @@
       <div class="timeline">
         <div class="timeline-item">
           <span class="dot done"><i class="bi bi-check-lg"></i></span>
-          <span id="tlLast">{% if selected and selected.last_audit %}{{ selected.last_audit|date:"M d, Y" }}{% else %}—{% endif %}</span>
+          <span id="tlLast">{% if selected and selected.last_audit %}{{ selected.last_audit|date:"d-M-Y" }}{% else %}—{% endif %}</span>
           <span>Last audit completed</span>
           <span class="small text-muted" id="tlType">{% if selected %}{{ selected.supplier.get_default_audit_type_display }}{% endif %}</span>
         </div>
         <div class="timeline-item">
           <span class="dot future"><i class="bi bi-calendar2-check"></i></span>
-          <span id="tlDue">{% if selected and selected.next_due %}{{ selected.next_due|date:"M d, Y" }}{% else %}—{% endif %}</span>
+          <span id="tlDue">{% if selected and selected.next_due %}{{ selected.next_due|date:"d-M-Y" }}{% else %}—{% endif %}</span>
           <span>Next audit due (calculated)</span>
           <span class="small text-muted" id="tlDays">{% if selected and selected.days is not None %}{% if selected.days < 0 %}{{ selected.days|cut:"-" }} days overdue{% else %}In {{ selected.days }} days{% endif %}{% endif %}</span>
         </div>
@@ -251,7 +251,7 @@
           <div>
             <div class="fw-semibold small">{{ a.supplier.asl_number }} – {{ a.supplier.name|truncatechars:26 }}</div>
             <div class="text-muted" style="font-size:11px;">
-              {{ a.audit_date|date:"d M Y" }} · {{ a.get_audit_type_display }}
+              {{ a.audit_date|date:"d-M-Y" }} · {{ a.get_audit_type_display }}
               {% if a.lead_auditor %} · {{ a.lead_auditor }}{% endif %}
             </div>
             <div style="font-size:11px;" class="mt-1">

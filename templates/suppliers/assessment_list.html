@@ -294,7 +294,7 @@ a.btn-glow-amber {
                 data-band="{{ r.band }}"
                 data-assessment-id="{{ r.assessment_id|default:'' }}"
                 data-history-count="{{ r.history_count }}"
-                data-eval-date="{% if r.eval_date %}{{ r.eval_date|date:'d M Y' }}{% endif %}">
+                data-eval-date="{% if r.eval_date %}{{ r.eval_date|date:'d-M-Y' }}{% endif %}">
               <td><span class="asl-link">{{ r.supplier.asl_number }}</span></td>
               <td><div class="supplier-name" title="{{ r.supplier.name }}">{{ r.supplier.name }}</div></td>
               <td>{{ r.period }}</td>

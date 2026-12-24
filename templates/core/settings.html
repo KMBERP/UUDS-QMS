@@ -128,7 +128,7 @@
               {% endif %}
             </td>
             <td class="text-muted" style="font-size:12px;">
-              {% if u.last_login %}{{ u.last_login|date:"d M Y H:i" }}{% else %}Never{% endif %}
+              {% if u.last_login %}{{ u.last_login|date:"d-M-Y H:i" }}{% else %}Never{% endif %}
             </td>
             <td class="text-end pe-3">
               <button type="button"

@@ -39,7 +39,7 @@
 .ncr-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 14px;margin-bottom:14px}
 .ncr-sev-LEVEL_1{background:rgba(255,46,99,0.16);border:1px solid rgba(255,46,99,0.55);color:#FF2E63}
 .ncr-sev-LEVEL_2{background:rgba(255,158,0,0.16);border:1px solid rgba(255,158,0,0.55);color:#FF9E00}
-.ncr-sev-OBS{background:rgba(0,242,254,0.15);border:1px solid rgba(0,242,254,0.5);color:#00F2FE}
+.ncr-sev-LEVEL_3{background:rgba(0,242,254,0.15);border:1px solid rgba(0,242,254,0.5);color:#00F2FE}
 .ncr-st-OPEN{background:rgba(255,46,99,0.15);border:1px solid rgba(255,46,99,0.5);color:#FF2E63}
 .ncr-st-ROOT_CAUSE{background:rgba(255,158,0,0.15);border:1px solid rgba(255,158,0,0.5);color:#FF9E00}
 .ncr-st-PENDING_VERIFICATION{background:rgba(181,23,158,0.18);border:1px solid rgba(181,23,158,0.55);color:#E879F9}
@@ -126,14 +126,14 @@
           <td><span class="asl-number">{{ n.ncr_number }}</span></td>
           <td>
             <div class="fw-semibold">{{ n.supplier.asl_number }} – {{ n.supplier.name|truncatechars:26 }}</div>
-            {% if n.audit %}<div class="small text-muted">Audit: {{ n.audit.audit_date|date:"d M Y" }}</div>{% endif %}
+            {% if n.audit_number %}<div class="small text-muted">Audit #: {{ n.audit_number }}</div>{% elif n.audit %}<div class="small text-muted">Audit: {{ n.audit.audit_date|date:"d-M-Y" }}</div>{% endif %}
           </td>
           <td style="max-width:240px;white-space:normal">{{ n.title }}</td>
           <td class="small">{{ n.get_source_display }}</td>
           <td><span class="asl-badge ncr-sev-{{ n.severity }}">{{ n.get_severity_display }}</span></td>
-          <td class="small">{{ n.raised_date|date:"d M Y" }}</td>
+          <td class="small">{{ n.raised_date|date:"d-M-Y" }}</td>
           <td class="small {% if n.is_overdue %}text-danger fw-bold{% endif %}">
-            {% if n.target_date %}{{ n.target_date|date:"d M Y" }}{% else %}—{% endif %}
+            {% if n.target_date %}{{ n.target_date|date:"d-M-Y" }}{% else %}—{% endif %}
             {% if n.is_overdue %}<div style="font-size:10px">OVERDUE</div>{% endif %}
           </td>
           <td><span class="asl-badge ncr-st-{{ n.status }}">{{ n.get_status_display }}</span></td>
@@ -142,6 +142,7 @@
                     data-bs-toggle="modal" data-bs-target="#editNcrModal"
                     data-id="{{ n.pk }}"
                     data-num="{{ n.ncr_number }}"
+                    data-audit-number="{{ n.audit_number }}"
                     data-title="{{ n.title }}"
                     data-supplier="{{ n.supplier.asl_number }} – {{ n.supplier.name }}"
                     data-severity="{{ n.severity }}"
@@ -194,13 +195,8 @@
             </select>
           </div>
           <div class="col-md-6">
-            <label class="form-label small fw-semibold">Link to Audit (optional)</label>
-            <select name="audit_id" class="form-select form-select-sm">
-              <option value="">— None —</option>
-              {% for a in recent_audits %}
-              <option value="{{ a.pk }}">{{ a.supplier.asl_number }} · {{ a.audit_date|date:"d M Y" }} ({{ a.get_result_display }})</option>
-              {% endfor %}
-            </select>
+            <label class="form-label small fw-semibold">Audit Number</label>
+            <input type="text" name="audit_number" class="form-control form-control-sm" placeholder="e.g. AUD-2026-014">
           </div>
           <div class="col-md-4">
             <label class="form-label small fw-semibold">Source</label>
@@ -268,19 +264,23 @@
       </div>
       <div class="modal-body">
         <div class="row g-3">
-          <div class="col-md-4">
+          <div class="col-md-3">
             <label class="form-label small fw-semibold">Status</label>
             <select name="status" id="editNcrStatus" class="form-select form-select-sm">
               {% for val, label in status_choices %}<option value="{{ val }}">{{ label }}</option>{% endfor %}
             </select>
           </div>
-          <div class="col-md-4">
+          <div class="col-md-3">
             <label class="form-label small fw-semibold">Severity</label>
             <select name="severity" id="editNcrSeverity" class="form-select form-select-sm">
               {% for val, label in severity_choices %}<option value="{{ val }}">{{ label }}</option>{% endfor %}
             </select>
           </div>
-          <div class="col-md-4">
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold">Audit Number</label>
+            <input type="text" name="audit_number" id="editNcrAuditNumber" class="form-control form-control-sm" placeholder="e.g. AUD-2026-014">
+          </div>
+          <div class="col-md-3">
             <label class="form-label small fw-semibold">Target Closure Date</label>
             <input type="date" name="target_date" id="editNcrTarget" class="form-control form-control-sm">
           </div>
@@ -330,6 +330,7 @@ document.querySelectorAll('.edit-ncr-btn').forEach(btn => {
     document.getElementById('editNcrSub').textContent = this.dataset.supplier;
     document.getElementById('editNcrStatus').value = this.dataset.status;
     document.getElementById('editNcrSeverity').value = this.dataset.severity;
+    document.getElementById('editNcrAuditNumber').value = this.dataset.auditNumber || '';
     document.getElementById('editNcrTarget').value = this.dataset.target || '';
     document.getElementById('editNcrDesc').textContent = this.dataset.desc || '—';
     document.getElementById('editNcrRc').value = this.dataset.rc || '';

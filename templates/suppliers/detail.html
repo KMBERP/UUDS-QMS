@@ -71,14 +71,15 @@
   <div class="profile-grid">
     <div><div class="pg-label">Service / Product</div><div class="pg-value">{{ supplier.service|default:"—" }}</div></div>
     <div><div class="pg-label">Scope</div><div class="pg-value">{{ supplier.get_scope_display }}</div></div>
-    <div><div class="pg-label">Date Added</div><div class="pg-value">{{ supplier.date_added|date:"d M Y"|default:"—" }}</div></div>
+    <div><div class="pg-label">Date Added</div><div class="pg-value">{{ supplier.date_added|date:"d-M-Y"|default:"—" }}</div></div>
     <div><div class="pg-label">Date Expiry</div>
       <div class="pg-value {% if supplier.is_expired %}text-danger{% elif supplier.is_expiring_soon %}text-warning{% endif %}">
-        {{ supplier.date_expiry|date:"d M Y"|default:"—" }}
+        {{ supplier.date_expiry|date:"d-M-Y"|default:"—" }}
         {% if supplier.days_to_expiry is not None %}<span class="small text-muted">({{ supplier.days_to_expiry }}d)</span>{% endif %}
       </div>
     </div>
     <div><div class="pg-label">Audit Type</div><div class="pg-value">{{ supplier.get_default_audit_type_display }}</div></div>
+    <div><div class="pg-label">Last Audit</div><div class="pg-value">{% if last_audit %}{{ last_audit.audit_date|date:"d-M-Y" }}{% else %}—{% endif %}</div></div>
     <div><div class="pg-label">Contact Person</div><div class="pg-value">{{ supplier.contact_person|default:"—" }}</div></div>
     <div><div class="pg-label">Phone</div><div class="pg-value">{{ supplier.contact_number|default:"—" }}</div></div>
     <div><div class="pg-label">Email</div><div class="pg-value">{{ supplier.email|default:"—" }}</div></div>
@@ -108,7 +109,7 @@
                 {% elif a.performance_band == 'CRITICAL' %}<span class="badge-kpi badge-critical">Critical</span>
                 {% else %}<span class="badge-kpi badge-nodata">No Data</span>{% endif %}
               </td>
-              <td class="small">{{ a.evaluation_date|date:"d M Y" }}</td>
+              <td class="small">{{ a.evaluation_date|date:"d-M-Y" }}</td>
             </tr>
             {% empty %}
             <tr><td colspan="4" class="text-center text-muted py-4">No assessments yet. <a href="{% url 'assessment_create' %}?supplier={{ supplier.pk }}">Create one</a></td></tr>
@@ -131,9 +132,13 @@
             <div class="small text-muted">Upload PDF / images</div>
             <input type="file" name="documents" class="form-control form-control-sm mt-2" multiple accept=".pdf,.png,.jpg,.jpeg">
           </div>
-          <select name="doc_type" class="form-select form-select-sm mb-2">
+          <select name="doc_type" class="form-select form-select-sm mb-2" id="detailDocType">
             {% for val,label in doc_type_choices %}<option value="{{ val }}">{{ label }}</option>{% endfor %}
           </select>
+          <div class="mb-2" id="detailDocExpiryWrap">
+            <input type="date" name="doc_expiry_date" class="form-control form-control-sm" placeholder="Expiry date">
+            <div class="form-text" style="font-size:0.7rem">Expiry date (ISO Certificates / Regulatory Approvals)</div>
+          </div>
           <button type="submit" class="btn btn-sm btn-primary w-100">Upload</button>
         </form>
         {% for d in documents %}
@@ -141,7 +146,7 @@
           <div>
             <i class="bi bi-file-earmark-pdf text-danger me-1"></i>
             <strong>{{ d.original_name|default:d.file.name|truncatechars:28 }}</strong>
-            <div class="small text-muted">{{ d.get_doc_type_display }} · {{ d.size_display }}</div>
+            <div class="small text-muted">{{ d.get_doc_type_display }} · {{ d.size_display }}{% if d.expiry_date %} · Exp: {{ d.expiry_date|date:"d-M-Y" }}{% endif %}</div>
           </div>
           <div class="d-flex gap-1">
             <a href="{{ d.file.url }}" target="_blank" class="btn btn-sm btn-outline-secondary py-0 px-1"><i class="bi bi-box-arrow-up-right"></i></a>
@@ -200,4 +205,20 @@
     </div>
   </div>
 </div>
+<script>
+(function(){
+  const sel = document.getElementById('detailDocType');
+  const wrap = document.getElementById('detailDocExpiryWrap');
+  function sync(){
+    if (!sel || !wrap) return;
+    const show = sel.value === 'ISO_CERT' || sel.value === 'REGULATORY';
+    wrap.style.display = show ? '' : 'none';
+    if (!show) {
+      const inp = wrap.querySelector('input[type="date"]');
+      if (inp) inp.value = '';
+    }
+  }
+  if (sel) { sel.addEventListener('change', sync); sync(); }
+})();
+</script>
 {% endblock %}

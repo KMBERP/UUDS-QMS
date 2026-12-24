@@ -34,7 +34,7 @@ def build_kpi_collection_workbook(quarter='Q2', year=2026, department='Procureme
     ws.merge_cells('A2:K2')
     ws['A2'] = (
         f'Quarter: {quarter}    Year: {year}    Department: {department}    '
-        f'Generated: {timezone.now().strftime("%d %b %Y %H:%M")}    Form: UUDS-QA-Audit-15'
+        f'Generated: {timezone.now().strftime("%d-%b-%Y %H:%M")}    Form: UUDS-QA-Audit-15'
     )
     ws['A2'].font = Font(size=9, color='64748B')
 

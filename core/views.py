@@ -88,7 +88,7 @@ def dashboard(request):
         'onsite_count': onsite_count,
         'desktop_count': desktop_count,
         'ref_note_count': ref_note_count,
-        'data_as_of': now.strftime('%d %b %Y %H:%M'),
+        'data_as_of': now.strftime('%d-%b-%Y %H:%M'),
     })
 
 

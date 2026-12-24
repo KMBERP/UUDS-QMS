@@ -98,7 +98,7 @@
           {% for log in logs %}
           <tr>
             <td class="text-nowrap">
-              <div class="fw-semibold">{{ log.timestamp|date:"d M Y" }}</div>
+              <div class="fw-semibold">{{ log.timestamp|date:"d-M-Y" }}</div>
               <div class="hist-meta">{{ log.timestamp|date:"H:i:s" }}</div>
             </td>
             <td>

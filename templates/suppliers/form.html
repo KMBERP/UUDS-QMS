@@ -67,14 +67,22 @@
               <input type="file" name="documents" id="docFiles" multiple accept=".pdf,.png,.jpg,.jpeg" class="dz-input">
             </div>
 
-            <div class="mb-2 mt-2">
-              <label class="form-label small mb-1">Document type for new uploads</label>
-              <select name="doc_type" class="form-select form-select-sm" id="docTypeSelect">
-                {% for val, label in doc_type_choices %}
-                <option value="{{ val }}">{{ label }}</option>
-                {% endfor %}
-              </select>
-              <div class="form-text" style="font-size:0.72rem">Same type is applied to all files selected in this upload. Re-upload with different type if needed.</div>
+            <div class="row g-2 mb-2 mt-2">
+              <div class="col-7">
+                <label class="form-label small mb-1">Document type for new uploads</label>
+                <select name="doc_type" class="form-select form-select-sm" id="docTypeSelect">
+                  {% for val, label in doc_type_choices %}
+                  <option value="{{ val }}">{{ label }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-5" id="docExpiryGroup">
+                <label class="form-label small mb-1">Expiry date</label>
+                <input type="date" name="doc_expiry_date" id="docExpiryInput" class="form-control form-control-sm">
+              </div>
+              <div class="col-12">
+                <div class="form-text" style="font-size:0.72rem">Expiry date applies to ISO Certificates &amp; Regulatory Approvals. Same type is applied to all files selected in this upload.</div>
+              </div>
             </div>
 
             <div id="filePreview" class="file-list mb-2"></div>
@@ -87,7 +95,7 @@
                   <i class="bi bi-file-earmark-pdf text-danger"></i>
                   <div>
                     <div class="file-name">{{ d.original_name|default:d.file.name }}</div>
-                    <div class="file-meta">{{ d.get_doc_type_display }} · {{ d.size_display }}</div>
+                    <div class="file-meta">{{ d.get_doc_type_display }} · {{ d.size_display }}{% if d.expiry_date %} · Exp: {{ d.expiry_date|date:"d-M-Y" }}{% endif %}</div>
                   </div>
                 </div>
                 <div class="file-right">
@@ -100,40 +108,6 @@
               {% endfor %}
             </div>
             {% endif %}
-          </div>
-
-          <!-- CAPABILITY LISTS -->
-          <div class="comp-section mt-3">
-            <div class="comp-subtitle">CAPABILITY LISTS</div>
-            <div class="table-responsive">
-              <table class="table table-sm table-premium mb-1" id="capTable">
-                <thead>
-                  <tr>
-                    <th>Capability Line</th>
-                    <th style="width:70px"></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {% for c in capabilities %}
-                  <tr>
-                    <td>
-                      <input type="text" name="cap_edit_{{ c.pk }}" value="{{ c.line_text }}" class="form-control form-control-sm">
-                    </td>
-                    <td class="text-end">
-                      <button type="submit" name="delete_capability" value="{{ c.pk }}" class="btn btn-sm btn-outline-danger py-0 px-1" onclick="return confirm('Remove this line?')" title="Delete"><i class="bi bi-trash"></i></button>
-                    </td>
-                  </tr>
-                  {% empty %}
-                  <tr class="empty-cap"><td colspan="2" class="text-muted small text-center py-2">No capability lines yet</td></tr>
-                  {% endfor %}
-                </tbody>
-              </table>
-            </div>
-            <div class="input-group input-group-sm mt-1">
-              <input type="text" name="add_capability" class="form-control" placeholder="e.g. P/N 123456 – Wheel Assembly – Approved for AMO" id="newCapInput">
-              <button type="button" class="btn btn-outline-uuds" id="addCapBtn"><i class="bi bi-plus-lg"></i> Add</button>
-            </div>
-            <div class="form-text" style="font-size:0.72rem">Lines are saved when you click Save Supplier. Use Add to queue another row before saving.</div>
           </div>
 
           <!-- LIVE COMPLIANCE CHECKLIST -->
@@ -298,6 +272,21 @@ if (addCapBtn && newCapInput && capTable) {
     // Move value into a hidden-style field already in row; clear name on input so it doesn't double-submit
     newCapInput.removeAttribute('name');
   });
+}
+
+// Show expiry date only for ISO Certificates and Regulatory Approvals
+const docTypeSelect = document.getElementById('docTypeSelect');
+const docExpiryGroup = document.getElementById('docExpiryGroup');
+const docExpiryInput = document.getElementById('docExpiryInput');
+function toggleDocExpiry() {
+  if (!docTypeSelect || !docExpiryGroup) return;
+  const needsExpiry = docTypeSelect.value === 'ISO_CERT' || docTypeSelect.value === 'REGULATORY';
+  docExpiryGroup.style.display = needsExpiry ? '' : 'none';
+  if (!needsExpiry && docExpiryInput) docExpiryInput.value = '';
+}
+if (docTypeSelect) {
+  docTypeSelect.addEventListener('change', toggleDocExpiry);
+  toggleDocExpiry();
 }
 </script>
 {% endblock %}

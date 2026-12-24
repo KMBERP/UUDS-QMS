@@ -422,9 +422,9 @@
               data-scope="{{ supplier.get_scope_display }}"
               data-status="{{ supplier.get_status_display }}"
               data-status-code="{{ supplier.status }}"
-              data-expiry="{% if supplier.date_expiry %}{{ supplier.date_expiry|date:'d M Y' }}{% else %}—{% endif %}"
+              data-expiry="{% if supplier.date_expiry %}{{ supplier.date_expiry|date:'d-M-Y' }}{% else %}—{% endif %}"
               data-criticality="{{ supplier.criticality_level }}"
-              data-approval="{% if supplier.date_added %}{{ supplier.date_added|date:'d M Y' }}{% else %}—{% endif %}">
+              data-approval="{% if supplier.date_added %}{{ supplier.date_added|date:'d-M-Y' }}{% else %}—{% endif %}">
             <td><span class="asl-number">{{ supplier.asl_number }}</span></td>
             <td><div class="supplier-name-cell" title="{{ supplier.name }}">{{ supplier.name }}</div></td>
             <td>
@@ -438,11 +438,11 @@
               {% else %}<span class="asl-badge badge-suspended">{{ supplier.get_status_display }}</span>{% endif %}
             </td>
             <td>
-              <span class="small">{% if supplier.last_audit_date %}{{ supplier.last_audit_date|date:"d M Y" }}{% else %}—{% endif %}</span>
+              <span class="small">{% if supplier.last_audit_date %}{{ supplier.last_audit_date|date:"d-M-Y" }}{% else %}—{% endif %}</span>
             </td>
             <td>
               <span {% if supplier.days_to_expiry is not None and supplier.days_to_expiry < 0 %}class="expired-date"{% endif %}>
-                {% if supplier.date_expiry %}{{ supplier.date_expiry|date:"d M Y" }}{% else %}—{% endif %}
+                {% if supplier.date_expiry %}{{ supplier.date_expiry|date:"d-M-Y" }}{% else %}—{% endif %}
               </span>
             </td>
             <td>
