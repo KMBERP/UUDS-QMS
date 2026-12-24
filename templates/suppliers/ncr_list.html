@@ -8,15 +8,34 @@
 
 {% block content %}
 <style>
-.ncr-kpi-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:14px}
+.ncr-kpi-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:14px}
 .ncr-kpi{
-  background:rgba(14,21,37,0.65);border:1px solid rgba(0,242,254,0.22);border-radius:14px;
-  padding:14px 16px;display:flex;align-items:center;gap:14px;
-  backdrop-filter:blur(12px);box-shadow:0 6px 20px rgba(0,0,0,.22);transition:.2s ease;
+  background:linear-gradient(165deg,#fff 0%,#f8fafc 100%);
+  border:1px solid #e7edf4;border-radius:16px;min-height:94px;padding:15px 16px;
+  display:flex;align-items:center;gap:14px;
+  box-shadow:0 4px 10px rgba(22,39,65,.05),0 12px 28px rgba(22,39,65,.08);
+  transition:.22s ease;border-top:3px solid var(--accent,#00F2FE);
 }
-.ncr-kpi:hover{transform:translateY(-2px);border-color:rgba(0,242,254,0.45)}
-.ncr-kpi-val{font-family:'Rajdhani',sans-serif;font-size:28px;font-weight:700;line-height:1;color:#fff}
-.ncr-kpi-lbl{font-size:12px;color:#94a3b8;margin-top:3px;font-weight:600}
+.ncr-kpi:hover{
+  transform:translateY(-3px);
+  box-shadow:0 8px 20px rgba(22,39,65,.10),0 18px 36px rgba(22,39,65,.12),0 0 22px color-mix(in srgb,var(--accent,#00F2FE) 28%,transparent);
+}
+.ncr-kpi.k-blue{--accent:#0867df;border-top-color:#0867df}
+.ncr-kpi.k-orange{--accent:#f08a00;border-top-color:#f08a00}
+.ncr-kpi.k-red{--accent:#e63745;border-top-color:#e63745}
+.ncr-kpi.k-purple{--accent:#9145f3;border-top-color:#9145f3}
+.ncr-kpi.k-green{--accent:#0a9e6d;border-top-color:#0a9e6d}
+.ncr-kpi-icon{
+  width:46px;height:46px;min-width:46px;border-radius:12px;
+  display:flex;align-items:center;justify-content:center;font-size:20px;color:#fff;flex-shrink:0;
+}
+.ncr-kpi-icon.icon-blue{background:linear-gradient(135deg,#1681ff,#0555c7)}
+.ncr-kpi-icon.icon-orange{background:linear-gradient(135deg,#ffad26,#ed8100)}
+.ncr-kpi-icon.icon-red{background:linear-gradient(135deg,#ff4b5a,#d72635)}
+.ncr-kpi-icon.icon-purple{background:linear-gradient(135deg,#9145f3,#6324c9)}
+.ncr-kpi-icon.icon-green{background:linear-gradient(135deg,#14b77d,#06885e)}
+.ncr-kpi-val{font-size:26px;font-weight:800;line-height:1;color:#14213a}
+.ncr-kpi-lbl{font-size:12.5px;color:#56667c;margin-top:4px;font-weight:600}
 .ncr-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 14px;margin-bottom:14px}
 .ncr-sev-LEVEL_1{background:rgba(255,46,99,0.16);border:1px solid rgba(255,46,99,0.55);color:#FF2E63}
 .ncr-sev-LEVEL_2{background:rgba(255,158,0,0.16);border:1px solid rgba(255,158,0,0.55);color:#FF9E00}
@@ -29,25 +48,25 @@
 </style>
 
 <div class="ncr-kpi-grid">
-  <div class="ncr-kpi">
-    <div class="qms-kpi-icon icon-blue"><i class="bi bi-clipboard2-pulse"></i></div>
-    <div><div class="ncr-kpi-val">{{ total_ncrs }}</div><div class="ncr-kpi-lbl">Total NCRs</div></div>
+  <div class="ncr-kpi qms-kpi-card k-blue">
+    <div class="ncr-kpi-icon qms-kpi-icon icon-blue stat-blue"><i class="bi bi-clipboard2-pulse"></i></div>
+    <div><div class="ncr-kpi-val qms-kpi-value">{{ total_ncrs }}</div><div class="ncr-kpi-lbl qms-kpi-label">Total NCRs</div></div>
   </div>
-  <div class="ncr-kpi">
-    <div class="qms-kpi-icon icon-orange"><i class="bi bi-folder-symlink"></i></div>
-    <div><div class="ncr-kpi-val">{{ open_ncrs }}</div><div class="ncr-kpi-lbl">Open / In Progress</div></div>
+  <div class="ncr-kpi qms-kpi-card k-orange">
+    <div class="ncr-kpi-icon qms-kpi-icon icon-orange stat-orange"><i class="bi bi-folder-symlink"></i></div>
+    <div><div class="ncr-kpi-val qms-kpi-value">{{ open_ncrs }}</div><div class="ncr-kpi-lbl qms-kpi-label">Open / In Progress</div></div>
   </div>
-  <div class="ncr-kpi">
-    <div class="qms-kpi-icon icon-red"><i class="bi bi-exclamation-triangle"></i></div>
-    <div><div class="ncr-kpi-val">{{ critical_ncrs }}</div><div class="ncr-kpi-lbl">Critical (Level 1)</div></div>
+  <div class="ncr-kpi qms-kpi-card k-red">
+    <div class="ncr-kpi-icon qms-kpi-icon icon-red stat-red"><i class="bi bi-exclamation-triangle"></i></div>
+    <div><div class="ncr-kpi-val qms-kpi-value">{{ critical_ncrs }}</div><div class="ncr-kpi-lbl qms-kpi-label">Critical (Level 1)</div></div>
   </div>
-  <div class="ncr-kpi">
-    <div class="qms-kpi-icon icon-purple"><i class="bi bi-clock-history"></i></div>
-    <div><div class="ncr-kpi-val">{{ overdue_ncrs }}</div><div class="ncr-kpi-lbl">Overdue</div></div>
+  <div class="ncr-kpi qms-kpi-card k-purple">
+    <div class="ncr-kpi-icon qms-kpi-icon icon-purple stat-purple"><i class="bi bi-clock-history"></i></div>
+    <div><div class="ncr-kpi-val qms-kpi-value">{{ overdue_ncrs }}</div><div class="ncr-kpi-lbl qms-kpi-label">Overdue</div></div>
   </div>
-  <div class="ncr-kpi">
-    <div class="qms-kpi-icon icon-green"><i class="bi bi-check2-circle"></i></div>
-    <div><div class="ncr-kpi-val">{{ closed_ncrs }}</div><div class="ncr-kpi-lbl">Closed</div></div>
+  <div class="ncr-kpi qms-kpi-card k-green">
+    <div class="ncr-kpi-icon qms-kpi-icon icon-green stat-green"><i class="bi bi-check2-circle"></i></div>
+    <div><div class="ncr-kpi-val qms-kpi-value">{{ closed_ncrs }}</div><div class="ncr-kpi-lbl qms-kpi-label">Closed</div></div>
   </div>
 </div>
 
