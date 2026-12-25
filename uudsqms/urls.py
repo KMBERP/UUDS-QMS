@@ -5,7 +5,7 @@ from django.contrib.auth import views as auth_views
 from django.conf import settings
 from django.conf.urls.static import static
 from django.views.static import serve
-from core.views import dashboard, system_settings
+from core.views import dashboard, system_settings, procedure_viewer, procedure_file
 from suppliers import views as supplier_views
 
 ADMIN_STATIC_ROOT = Path(admin.__file__).resolve().parent / 'static' / 'admin'
@@ -42,6 +42,8 @@ urlpatterns = [
     path('api/supplier-history/<int:pk>/', supplier_views.supplier_history_api, name='supplier_history_api'),
     path('history/', supplier_views.system_history, name='system_history'),
     path('settings/', system_settings, name='system_settings'),
+    path('procedure/qp-05/', procedure_viewer, name='procedure_viewer'),
+    path('procedure/qp-05/file/', procedure_file, name='procedure_file'),
     path('api/email-templates/', supplier_views.email_template_save, name='email_template_save'),
     path('api/email-templates/<int:pk>/delete/', supplier_views.email_template_delete, name='email_template_delete'),
 ]

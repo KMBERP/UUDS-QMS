@@ -368,6 +368,11 @@
       <a href="{% url 'notifications' %}" class="{% if request.resolver_match.url_name == 'notifications' %}active{% endif %}">
         <i class="bi bi-bell nav-icon-amber"></i> Alerts & Emails
       </a>
+      <a href="{% url 'procedure_viewer' %}" class="nav-qp05-link {% if request.resolver_match.url_name == 'procedure_viewer' %}active{% endif %}">
+        <i class="bi bi-journal-bookmark-fill nav-icon-cyan"></i>
+        <span style="flex:1">QP-05 Procedure</span>
+        <span class="qp05-nav-pill">{% if qp05_doc and qp05_doc.revision %}{{ qp05_doc.revision }}{% else %}PDF{% endif %}</span>
+      </a>
       <div class="nav-section nav-section-soon" title="Coming Soon">Quality Modules <span class="soon-badge">Soon</span></div>
       <a href="#" class="module-soon" title="Internal Audit — Coming Soon"><i class="bi bi-search nav-icon-blue"></i> Internal Audit</a>
       <a href="#" class="module-soon" title="Controlled Documents — Coming Soon"><i class="bi bi-folder2-open nav-icon-amber"></i> Controlled Docs</a>
@@ -412,6 +417,10 @@
         {% block page_header %}{% endblock %}
       </div>
       <div class="topbar-user" style="display:flex;align-items:center;gap:10px">
+        <a href="{% url 'procedure_viewer' %}" class="qp05-header-pill" title="Open UUDS-QP-05 Controlled Procedure">
+          <i class="bi bi-journal-bookmark-fill"></i>
+          <span>QP-05{% if qp05_doc and qp05_doc.revision %} · {{ qp05_doc.revision }}{% endif %}</span>
+        </a>
         <button type="button" class="theme-toggle-btn" id="themeToggle" title="Toggle light / dark theme">
           <i class="bi bi-moon-stars" id="themeToggleIcon"></i>
         </button>
@@ -1133,6 +1142,53 @@ body.theme-dark .qms-site-footer {
   60%  { transform: scale(1.2) rotate(10deg) translateY(-2px); }
   75%  { transform: scale(1.15) rotate(-6deg) translateY(0); }
   100% { transform: scale(1.14) rotate(0deg) translateY(0); }
+}
+
+/* Prominent QP-05 Procedure Sidebar Pill & Topbar Pill */
+.qp05-nav-pill {
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  background: rgba(0, 242, 254, 0.16);
+  border: 1px solid rgba(0, 242, 254, 0.5);
+  color: #00F2FE;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+}
+.qp05-header-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 44px;
+  padding: 0 15px;
+  border-radius: 9999px;
+  text-decoration: none;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: #00F2FE;
+  background: rgba(10, 16, 29, 0.85);
+  border: 1px solid rgba(0, 242, 254, 0.45);
+  box-shadow: 0 0 14px rgba(0, 242, 254, 0.18);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease, color 0.2s ease;
+}
+.qp05-header-pill:hover {
+  transform: translateY(-1px);
+  background: rgba(0, 242, 254, 0.16);
+  color: #FFFFFF;
+  box-shadow: 0 0 22px rgba(0, 242, 254, 0.42);
+}
+.qp05-header-pill i { font-size: 15px; }
+body:not(.theme-dark) .qp05-header-pill {
+  background: #eff6ff;
+  border-color: #38bdf8;
+  color: #0369a1;
+  box-shadow: 0 2px 10px rgba(14, 165, 233, 0.15);
+}
+body:not(.theme-dark) .qp05-header-pill:hover {
+  background: #0284c7;
+  color: #fff;
 }
 </style>
 </body>

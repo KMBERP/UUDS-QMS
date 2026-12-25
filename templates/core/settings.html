@@ -55,6 +55,81 @@
 
 <div class="settings-wrap">
 
+  <!-- SECTION 0: CONTROLLED PROCEDURE (UUDS-QP-05) -->
+  <div class="settings-card primary-card" style="border-top-color:#00F2FE">
+    <div class="settings-card-header">
+      <div>
+        <div class="settings-card-title">
+          <i class="bi bi-journal-bookmark-fill text-info"></i>
+          Controlled Procedure · UUDS-QP-05
+          <span class="badge bg-info-subtle text-info border border-info-subtle rounded-pill">
+            {% if qp05_procedure %}{{ qp05_procedure.revision|default:"Rev 10" }}{% else %}Not Uploaded{% endif %}
+          </span>
+        </div>
+        <div class="text-muted" style="font-size:12px;">
+          Upload the latest UUDS-QP-05 PDF (max 15 MB). Stored in the shared database so PC and Vercel stay synced.
+        </div>
+      </div>
+      <a href="{% url 'procedure_viewer' %}" class="btn btn-outline-primary btn-sm px-3">
+        <i class="bi bi-eye me-1"></i> Open Viewer
+      </a>
+    </div>
+    <div class="p-4">
+      {% if qp05_procedure and qp05_procedure.has_file %}
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 p-2 px-3 rounded-3" style="background:rgba(0,242,254,0.08);border:1px solid rgba(0,242,254,0.28);font-size:12.5px">
+        <div>
+          <i class="bi bi-file-earmark-pdf text-danger me-1"></i>
+          <strong>{{ qp05_procedure.file_name }}</strong> ({{ qp05_procedure.size_display }})
+          · Effective: <strong>{% if qp05_procedure.effective_date %}{{ qp05_procedure.effective_date|date:"d-M-Y" }}{% else %}—{% endif %}</strong>
+          · Updated: {{ qp05_procedure.uploaded_at|date:"d-M-Y H:i" }}{% if qp05_procedure.uploaded_by %} by {{ qp05_procedure.uploaded_by.username }}{% endif %}
+        </div>
+        <a href="{% url 'procedure_file' %}?download=1" class="btn btn-sm btn-outline-primary py-0 px-2">
+          <i class="bi bi-download me-1"></i>Download
+        </a>
+      </div>
+      {% endif %}
+      <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="upload_procedure">
+        <div class="row g-3 align-items-end">
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Procedure Title</label>
+            <input type="text" name="title" class="form-control form-control-sm" value="{{ qp05_procedure.title|default:'Vendor Evaluation, Approval & Surveillance' }}">
+          </div>
+          <div class="col-md-2">
+            <label class="form-label small fw-semibold">Doc Ref</label>
+            <input type="text" name="document_ref" class="form-control form-control-sm" value="{{ qp05_procedure.document_ref|default:'UD-TP-002' }}">
+          </div>
+          <div class="col-md-1">
+            <label class="form-label small fw-semibold">Issue</label>
+            <input type="text" name="issue_no" class="form-control form-control-sm" value="{{ qp05_procedure.issue_no|default:'01' }}">
+          </div>
+          <div class="col-md-2">
+            <label class="form-label small fw-semibold">Revision</label>
+            <input type="text" name="revision" class="form-control form-control-sm" value="{{ qp05_procedure.revision|default:'Rev 10' }}" required>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold">Effective Date</label>
+            <input type="date" name="effective_date" class="form-control form-control-sm" value="{% if qp05_procedure and qp05_procedure.effective_date %}{{ qp05_procedure.effective_date|date:'Y-m-d' }}{% else %}2026-12-21{% endif %}">
+          </div>
+          <div class="col-md-5">
+            <label class="form-label small fw-semibold">PDF File (.pdf, max 15 MB)</label>
+            <input type="file" name="procedure_file" accept=".pdf,application/pdf" class="form-control form-control-sm" {% if not qp05_procedure or not qp05_procedure.has_file %}required{% endif %}>
+          </div>
+          <div class="col-md-5">
+            <label class="form-label small fw-semibold">Change Note (optional)</label>
+            <input type="text" name="change_note" class="form-control form-control-sm" value="{{ qp05_procedure.change_note|default:'' }}" placeholder="Summary of revision changes...">
+          </div>
+          <div class="col-md-2">
+            <button type="submit" class="btn btn-primary btn-sm w-100">
+              <i class="bi bi-cloud-arrow-up me-1"></i> Upload
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- SECTION 1: USER MANAGEMENT -->
   <div class="settings-card primary-card">
     <div class="settings-card-header">

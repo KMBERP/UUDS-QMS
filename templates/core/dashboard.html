@@ -179,6 +179,45 @@
     </div>
   </div>
 
+  <!-- Controlled Procedure UUDS-QP-05 Banner -->
+  <div class="qms-info-strip" style="margin-top:0;margin-bottom:14px;justify-content:space-between;border-left:4px solid #00F2FE">
+    <div style="display:flex;align-items:center;gap:14px;min-width:0;flex:1">
+      <div class="qms-kpi-icon icon-cyan" style="width:40px;height:40px;min-width:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px">
+        <i class="bi bi-journal-bookmark-fill"></i>
+      </div>
+      <div style="min-width:0">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <strong style="font-size:14px;color:#fff">Controlled Procedure · UUDS-QP-05</strong>
+          <span class="qp05-nav-pill">{% if qp05_doc and qp05_doc.revision %}{{ qp05_doc.revision }}{% else %}Rev 10{% endif %}</span>
+          {% if qp05_doc and qp05_doc.has_file %}
+          <span class="asl-badge badge-active" style="font-size:10.5px;padding:2px 8px">PDF Ready</span>
+          {% else %}
+          <span class="asl-badge badge-medium" style="font-size:10.5px;padding:2px 8px">Awaiting PDF Upload</span>
+          {% endif %}
+        </div>
+        <div style="font-size:12px;color:#94A3B8;margin-top:2px">
+          {{ qp05_doc.title|default:"Vendor Evaluation, Approval & Surveillance" }} · Ref: {{ qp05_doc.document_ref|default:"UD-TP-002" }}
+          {% if qp05_doc and qp05_doc.effective_date %} · Effective: {{ qp05_doc.effective_date|date:"d-M-Y" }}{% endif %}
+        </div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <a href="{% url 'procedure_viewer' %}" class="btn btn-sm btn-primary px-3">
+        <i class="bi bi-eye me-1"></i> View Procedure
+      </a>
+      {% if qp05_doc and qp05_doc.has_file %}
+      <a href="{% url 'procedure_file' %}?download=1" class="btn btn-sm btn-outline-primary px-3">
+        <i class="bi bi-download me-1"></i> Download
+      </a>
+      {% endif %}
+      {% if user.is_superuser or user_role == 'DQA' or user_role == 'AUDIT_MGR' %}
+      <a href="{% url 'procedure_viewer' %}" class="btn btn-sm btn-outline-secondary px-3">
+        <i class="bi bi-cloud-arrow-up me-1"></i> Upload Rev
+      </a>
+      {% endif %}
+    </div>
+  </div>
+
   <div class="qms-chart-grid">
     <div class="qms-card">
       <div class="qms-card-header"><i class="bi bi-pie-chart text-primary"></i> Surveillance assessment distribution</div>

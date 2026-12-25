@@ -3,9 +3,13 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.contrib import messages
 from django.db import transaction
+from django.http import HttpResponse, Http404
 from django.utils import timezone
-from datetime import timedelta
+from django.views.decorators.clickjacking import xframe_options_sameorigin
+from datetime import timedelta, datetime as dt
+import os
 from django.db.models import Count, Q
+from .models import ControlledProcedure
 from suppliers.models import (
     Supplier, Assessment, SupplierDocument, CapabilityLine,
     SupplierCompliance, AssessmentAuditLog, SystemAuditLog,
@@ -264,6 +268,14 @@ def system_settings(request):
             messages.success(request, f'System data cleared successfully ({summary_str}). User accounts and KPI weights were preserved.')
             return redirect('system_settings')
 
+        elif action == 'upload_procedure':
+            ok, msg = _save_qp05_upload(request)
+            if ok:
+                messages.success(request, msg)
+            else:
+                messages.error(request, msg)
+            return redirect('system_settings')
+
     users = User.objects.select_related('profile').order_by('id')
     counts = {
         'suppliers': Supplier.objects.count(),
@@ -281,4 +293,115 @@ def system_settings(request):
         'users': users,
         'role_choices': UserProfile.ROLE_CHOICES,
         'counts': counts,
+        'qp05_procedure': ControlledProcedure.objects.defer('file_data').select_related('uploaded_by').filter(code='UUDS-QP-05').first(),
     })
+
+
+def _can_manage_procedure(user):
+    if not user or not user.is_authenticated:
+        return False
+    if user.is_superuser:
+        return True
+    try:
+        return user.profile.role in ('DQA', 'AUDIT_MGR')
+    except Exception:
+        return False
+
+
+MAX_PROCEDURE_SIZE_BYTES = 15 * 1024 * 1024  # 15 MB
+
+
+def _save_qp05_upload(request):
+    """Validate and save uploaded UUDS-QP-05 PDF to database (works on both local PC and Vercel)."""
+    pdf = request.FILES.get('procedure_file')
+    revision = (request.POST.get('revision') or '').strip() or 'Rev 10'
+    issue_no = (request.POST.get('issue_no') or '').strip() or '01'
+    document_ref = (request.POST.get('document_ref') or '').strip() or 'UD-TP-002'
+    title = (request.POST.get('title') or '').strip() or 'Vendor Evaluation, Approval & Surveillance'
+    eff_raw = (request.POST.get('effective_date') or '').strip()
+    change_note = (request.POST.get('change_note') or '').strip()
+
+    proc, _ = ControlledProcedure.objects.get_or_create(
+        code='UUDS-QP-05',
+        defaults={'title': title, 'document_ref': document_ref, 'issue_no': issue_no, 'revision': revision},
+    )
+
+    if pdf:
+        ext = os.path.splitext(pdf.name or '')[1].lower()
+        if ext != '.pdf':
+            return False, 'Only PDF files (.pdf) are allowed for controlled procedures.'
+        if pdf.size > MAX_PROCEDURE_SIZE_BYTES:
+            return False, 'Procedure PDF must be under 15 MB.'
+        data = pdf.read()
+        proc.file_name = os.path.basename(pdf.name)
+        proc.file_size = len(data)
+        proc.content_type = 'application/pdf'
+        proc.file_data = data
+    elif not proc.has_file:
+        return False, 'Please choose a PDF file to upload.'
+
+    proc.title = title
+    proc.document_ref = document_ref
+    proc.issue_no = issue_no
+    proc.revision = revision
+    if eff_raw:
+        try:
+            proc.effective_date = dt.strptime(eff_raw, '%Y-%m-%d').date()
+        except ValueError:
+            pass
+    proc.change_note = change_note
+    proc.uploaded_by = request.user
+    proc.save()
+
+    log_event(
+        'UPDATE',
+        model_name='ControlledProcedure',
+        app_label='core',
+        object_id=str(proc.pk),
+        object_repr=f'{proc.code} ({proc.revision})',
+        notes=f'Uploaded controlled procedure {proc.code} {proc.revision} ({proc.file_name}, {proc.size_display})',
+        request=request,
+    )
+    return True, f'{proc.code} ({proc.revision}) saved successfully.'
+
+
+@login_required
+def procedure_viewer(request):
+    """Embedded PDF viewer for controlled procedure UUDS-QP-05."""
+    can_upload = _can_manage_procedure(request.user)
+    if request.method == 'POST' and request.POST.get('action') == 'upload_procedure':
+        if not can_upload:
+            messages.error(request, 'Only Superuser, DQA, or Audit Manager can upload procedure revisions.')
+            return redirect('procedure_viewer')
+        ok, msg = _save_qp05_upload(request)
+        if ok:
+            messages.success(request, msg)
+        else:
+            messages.error(request, msg)
+        return redirect('procedure_viewer')
+
+    proc = (
+        ControlledProcedure.objects.defer('file_data')
+        .select_related('uploaded_by')
+        .filter(code='UUDS-QP-05')
+        .first()
+    )
+    return render(request, 'core/procedure_viewer.html', {
+        'procedure': proc,
+        'can_upload': can_upload,
+    })
+
+
+@login_required
+@xframe_options_sameorigin
+def procedure_file(request):
+    """Stream UUDS-QP-05 PDF inline for iframe viewer or as download (?download=1)."""
+    proc = ControlledProcedure.objects.filter(code='UUDS-QP-05').first()
+    if not proc or not proc.file_data:
+        raise Http404('UUDS-QP-05 PDF has not been uploaded yet.')
+    disposition = 'attachment' if request.GET.get('download') == '1' else 'inline'
+    filename = (proc.file_name or 'UUDS-QP-05.pdf').replace('"', '')
+    resp = HttpResponse(bytes(proc.file_data), content_type='application/pdf')
+    resp['Content-Disposition'] = f'{disposition}; filename="{filename}"'
+    resp['Cache-Control'] = 'private, max-age=300'
+    return resp
