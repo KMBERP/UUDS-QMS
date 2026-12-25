@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}UUDS-QP-05 Procedure{% endblock %}
 {% block topbar_theme %}theme-default{% endblock %}
+{% block body_class %}no-page-scroll qp05-page{% endblock %}
 {% block page_header %}
 <h1><i class="bi bi-journal-bookmark-fill text-info"></i> UUDS-QP-05 Controlled Procedure</h1>
 <div class="sub">Vendor Evaluation, Approval &amp; Surveillance · {% if procedure %}{{ procedure.document_ref|default:"UD-TP-002" }} · {{ procedure.revision|default:"Rev 10" }}{% else %}Upload the latest controlled PDF copy{% endif %}</div>
@@ -8,14 +9,22 @@
 
 {% block content %}
 <style>
+body.qp05-page .content-area {
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+  padding: 10px 16px 8px !important;
+  min-height: 0 !important;
+}
 .qp05-meta-card {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 14px;
   flex-wrap: wrap;
-  padding: 16px 20px;
-  margin-bottom: 14px;
+  padding: 11px 16px;
+  margin-bottom: 10px;
   border-radius: 14px;
   background: #ffffff;
   border: 1px solid #cbd5e1;
@@ -61,16 +70,18 @@ body.theme-dark .qp05-meta-row { color: #E2E8F0 !important; }
 body.theme-dark .qp05-meta-row strong { color: #FFFFFF !important; }
 body.theme-dark .qp05-change-note { color: #7DD3FC !important; }
 .qp05-viewer-shell {
+  flex: 1 1 auto;
+  min-height: 0;
   border-radius: 14px;
   overflow: hidden;
-  min-height: calc(100vh - 260px);
   display: flex;
   flex-direction: column;
 }
 .qp05-iframe {
+  flex: 1 1 auto;
   width: 100%;
-  height: calc(100vh - 265px);
-  min-height: 560px;
+  height: 100%;
+  min-height: 0;
   border: 0;
   background: #0B1120;
 }
