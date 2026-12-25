@@ -116,7 +116,7 @@ def build_kpi_collection_workbook(quarter='Q2', year=2026, department='Procureme
         '',
         'Dependency: QA judgment 1–5 on continuity risk if supplier unavailable',
         '',
-        'Weights: Compliance 30% · Rejection 30% · Delivery 20% · Response 10% · Dependency 10%',
+        'Weights: Compliance 28% · Rejection 28% · Delivery 16% · Response 8% · Criticality 20% (QP-05 Rev 10)',
     ]
     for i, line in enumerate(lines, 2):
         ws3.cell(i, 1, line)

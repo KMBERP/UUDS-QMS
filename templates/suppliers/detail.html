@@ -52,7 +52,7 @@
         {% if supplier.status == 'ACTIVE' %}<span class="badge-status badge-active">Active</span>
         {% elif supplier.status == 'ENHANCED' %}<span class="badge-status badge-enhanced">Enhanced</span>
         {% else %}<span class="badge-status badge-suspended">{{ supplier.get_status_display }}</span>{% endif %}
-        <span class="badge bg-light text-dark border">{{ supplier.criticality_level }} risk</span>
+        <span class="badge bg-light text-dark border">Criticality {{ supplier.criticality_score }} – {{ supplier.criticality_classification }} ({{ supplier.criticality_level }} risk)</span>
       </div>
     </div>
     {% if latest and latest.overall_kpi %}

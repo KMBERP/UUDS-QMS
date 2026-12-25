@@ -65,7 +65,27 @@ class Supplier(models.Model):
     audit_frequency_months = models.PositiveIntegerField(default=24, help_text='Months')
     next_audit_due = models.DateField(null=True, blank=True)
 
-    # Criticality (separate from performance) - scores 1, 3 or 5
+    SERVICE_IMPACT_CHOICES = [
+        ('CRITICAL', 'Critical (Airworthiness / Safety / Conformity / Special Process)'),
+        ('SIGNIFICANT', 'Significant (Production / Traceability / Delivery / Continuity)'),
+        ('ROUTINE', 'Routine / Non-Critical (General Support / Readily Replaceable)'),
+    ]
+
+    # UUDS-QP-05 Rev 10 Section G: Service Impact x Qualified Supplier Count (1=Highest Risk, 5=Lowest Risk)
+    service_impact = models.CharField(
+        'Service Impact (QP-05 Sec. G)',
+        max_length=20,
+        choices=SERVICE_IMPACT_CHOICES,
+        default='SIGNIFICANT',
+    )
+    qualified_supplier_count = models.PositiveSmallIntegerField(
+        'Qualified Alternative Suppliers (incl. this supplier)',
+        default=3,
+        validators=[MinValueValidator(1)],
+        help_text='Include this supplier plus other approved suppliers capable of the same scope.',
+    )
+
+    # Legacy criticality fields retained for historical DB compatibility
     criticality_product = models.PositiveSmallIntegerField(
         'Product / Service Criticality', default=3,
         validators=[MinValueValidator(1), MaxValueValidator(5)],
@@ -99,20 +119,45 @@ class Supplier(models.Model):
 
     @property
     def criticality_score(self):
-        vals = [
-            self.criticality_product,
-            self.criticality_regulatory,
-            self.criticality_process,
-            self.criticality_continuity,
-        ]
-        return round(sum(vals) / 4, 2)
+        """
+        UUDS-QP-05 Rev 10 Section G Criticality Matrix.
+        1 = Very High Risk (highest criticality), 5 = Very Low Risk (lowest criticality).
+        """
+        cnt = max(1, int(self.qualified_supplier_count or 1))
+        if cnt == 1:
+            col = 0
+        elif cnt == 2:
+            col = 1
+        elif cnt <= 4:
+            col = 2
+        else:
+            col = 3
+        matrix = {
+            'CRITICAL': (1, 2, 3, 4),
+            'SIGNIFICANT': (2, 3, 4, 5),
+            'ROUTINE': (3, 4, 5, 5),
+        }
+        row = matrix.get(self.service_impact or 'SIGNIFICANT', matrix['SIGNIFICANT'])
+        return row[col]
+
+    @property
+    def criticality_classification(self):
+        labels = {
+            1: 'Very High',
+            2: 'High',
+            3: 'Medium',
+            4: 'Low',
+            5: 'Very Low',
+        }
+        return labels.get(self.criticality_score, 'Medium')
 
     @property
     def criticality_level(self):
+        """Risk level per UUDS-QP-05 Rev 10 Section G: 1-2 = HIGH, 3 = MEDIUM, 4-5 = LOW."""
         score = self.criticality_score
-        if score >= 4.0:
+        if score <= 2:
             return 'HIGH'
-        if score >= 2.5:
+        if score == 3:
             return 'MEDIUM'
         return 'LOW'
 
@@ -203,7 +248,9 @@ class Assessment(models.Model):
     delivery_pct = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
     response_pct = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
 
-    # Calculated
+    # Calculated (UUDS-QP-05 Rev 10: Overall = Performance*0.80 + Criticality*0.20)
+    performance_score = models.DecimalField(max_digits=4, decimal_places=2, null=True, blank=True, editable=False)
+    criticality_snapshot = models.PositiveSmallIntegerField(null=True, blank=True, editable=False)
     overall_kpi = models.DecimalField(max_digits=4, decimal_places=2, null=True, blank=True, editable=False)
     performance_band = models.CharField(max_length=20, blank=True, editable=False)
 
@@ -236,68 +283,88 @@ class Assessment(models.Model):
 
     def calculate_kpi(self):
         """
-        Official weights from UUDS-QP-05 Rev 9 (reads active KPIWeight rows if configured,
-        falling back to 30/30/20/10/10).
+        UUDS-QP-05 Rev 10 Section J formula:
+          Performance KPIs (80% total):
+            - Compliance / Conformity: 28%
+            - Rejection / Quality:     28%
+            - On-time Delivery:        16%
+            - Response Performance:     8%
+          Supplier Criticality (20%):
+            - Section G matrix score (1 = Highest Risk, 5 = Lowest Risk)
+          Overall Supplier Evaluation Score =
+            (Supplier Performance Score * 0.80) + (Supplier Criticality Score * 0.20)
         """
-        weights = {
-            'compliance': Decimal('0.30'),
-            'rejection': Decimal('0.30'),
-            'delivery': Decimal('0.20'),
-            'response': Decimal('0.10'),
-            'dependency': Decimal('0.10'),
+        perf_weights = {
+            'compliance': Decimal('0.28'),
+            'rejection': Decimal('0.28'),
+            'delivery': Decimal('0.16'),
+            'response': Decimal('0.08'),
         }
+        crit_weight = Decimal('0.20')
         try:
             for kw in KPIWeight.objects.filter(is_active=True):
                 lname = (kw.name or '').lower()
                 w = Decimal(str(kw.weight_percent)) / Decimal('100')
                 if 'compliance' in lname or 'conformity' in lname:
-                    weights['compliance'] = w
+                    perf_weights['compliance'] = w
                 elif 'rejection' in lname or 'quality' in lname:
-                    weights['rejection'] = w
+                    perf_weights['rejection'] = w
                 elif 'delivery' in lname:
-                    weights['delivery'] = w
+                    perf_weights['delivery'] = w
                 elif 'response' in lname:
-                    weights['response'] = w
-                elif 'dependency' in lname or 'continuity' in lname:
-                    weights['dependency'] = w
+                    perf_weights['response'] = w
+                elif 'criticality' in lname:
+                    crit_weight = w
         except Exception:
             pass
+
         scores = {
             'compliance': self.compliance_score,
             'rejection': self.rejection_score,
             'delivery': self.delivery_score,
             'response': self.response_score,
-            'dependency': self.dependency_score,
         }
 
-        total_weight = Decimal('0')
-        weighted_sum = Decimal('0')
-
-        for key, weight in weights.items():
+        total_perf_weight = Decimal('0')
+        weighted_perf_sum = Decimal('0')
+        for key, weight in perf_weights.items():
             score = scores[key]
             if score is not None:
-                weighted_sum += Decimal(str(score)) * weight
-                total_weight += weight
+                weighted_perf_sum += Decimal(str(score)) * weight
+                total_perf_weight += weight
 
-        if total_weight == 0:
+        if total_perf_weight == 0:
+            self.performance_score = None
+            self.criticality_snapshot = self.supplier.criticality_score if self.supplier_id else None
             self.overall_kpi = None
             self.performance_band = 'NO_DATA'
             return None
 
-        kpi = (weighted_sum / total_weight).quantize(Decimal('0.01'))
-        self.overall_kpi = kpi
+        perf_score = (weighted_perf_sum / total_perf_weight).quantize(Decimal('0.01'))
+        crit_score = Decimal(str(self.supplier.criticality_score if self.supplier_id else 3))
 
-        if kpi < Decimal('1.50'):
+        self.performance_score = perf_score
+        self.criticality_snapshot = int(crit_score)
+
+        perf_share = Decimal('1.00') - crit_weight
+        if perf_share < Decimal('0'):
+            perf_share = Decimal('0.80')
+            crit_weight = Decimal('0.20')
+
+        overall = (perf_score * perf_share + crit_score * crit_weight).quantize(Decimal('0.01'))
+        self.overall_kpi = overall
+
+        if overall < Decimal('1.50'):
             self.performance_band = 'CRITICAL'
-        elif kpi < Decimal('3.00'):
+        elif overall < Decimal('3.00'):
             self.performance_band = 'UNSATISFACTORY'
         else:
             self.performance_band = 'SATISFACTORY'
 
-        return kpi
+        return overall
 
     def apply_decision_matrix(self):
-        """Apply UUDS-QP-05 performance decision matrix."""
+        """Apply UUDS-QP-05 Rev 10 Section H & L decision matrix (incl. Criticality 1-2 override)."""
         kpi = self.overall_kpi
         if kpi is None:
             self.recommended_status = 'UNDER_REVIEW'
@@ -305,11 +372,16 @@ class Assessment(models.Model):
             self.recommended_frequency_months = 3
             return
 
+        crit = self.criticality_snapshot
+        if crit is None and self.supplier_id:
+            crit = self.supplier.criticality_score
+
         if kpi < Decimal('1.50'):
             self.recommended_status = 'SUSPENDED'
             self.recommended_audit_type = 'ONSITE' if self.supplier.location == 'LOCAL' else 'DESKTOP'
             self.recommended_frequency_months = 0
-        elif kpi < Decimal('3.00'):
+        elif kpi < Decimal('3.00') or (crit is not None and crit <= 2):
+            # Per Rev 10 Sec. L: Criticality 1-2 MUST remain on Enhanced (<=6 mo) regardless of overall score
             self.recommended_status = 'ENHANCED'
             self.recommended_audit_type = 'ONSITE' if self.supplier.location == 'LOCAL' else 'DESKTOP'
             self.recommended_frequency_months = 6

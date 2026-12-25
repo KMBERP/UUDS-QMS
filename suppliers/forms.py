@@ -9,7 +9,8 @@ class SupplierForm(forms.ModelForm):
         fields = [
             'asl_number', 'name', 'location', 'service', 'scope', 'address',
             'date_added', 'date_expiry', 'status',
-            'default_audit_type', 'contact_person', 'contact_number', 'email', 'notes',
+            'default_audit_type', 'service_impact', 'qualified_supplier_count',
+            'contact_person', 'contact_number', 'email', 'notes',
         ]
         widgets = {
             'date_added': forms.DateInput(attrs={'type': 'date', 'class': 'form-control'}),
@@ -26,6 +27,8 @@ class SupplierForm(forms.ModelForm):
             'scope': forms.Select(attrs={'class': 'form-select'}),
             'status': forms.Select(attrs={'class': 'form-select'}),
             'default_audit_type': forms.Select(attrs={'class': 'form-select'}),
+            'service_impact': forms.Select(attrs={'class': 'form-select', 'id': 'id_service_impact'}),
+            'qualified_supplier_count': forms.NumberInput(attrs={'class': 'form-control', 'id': 'id_qualified_supplier_count', 'min': 1, 'max': 99}),
         }
 
 

@@ -14,11 +14,11 @@
         <table class="table table-sm mb-0">
           <thead><tr><th>KPI</th><th>Weight</th><th>Score</th><th>Raw %</th></tr></thead>
           <tbody>
-            <tr class="kpi-table-row"><td>Compliance / Conformity</td><td><span class="weight-tag">30%</span></td><td class="fw-bold">{{ assessment.compliance_score|default:"N/A" }}</td><td>{{ assessment.compliance_pct|default:"—" }}</td></tr>
-            <tr class="kpi-table-row"><td>Rejection / Quality</td><td><span class="weight-tag">30%</span></td><td class="fw-bold">{{ assessment.rejection_score|default:"N/A" }}</td><td>{{ assessment.rejection_pct|default:"—" }}</td></tr>
-            <tr class="kpi-table-row"><td>On-time Delivery</td><td><span class="weight-tag">20%</span></td><td class="fw-bold">{{ assessment.delivery_score|default:"N/A" }}</td><td>{{ assessment.delivery_pct|default:"—" }}</td></tr>
-            <tr class="kpi-table-row"><td>Response Performance</td><td><span class="weight-tag">10%</span></td><td class="fw-bold">{{ assessment.response_score|default:"N/A" }}</td><td>{{ assessment.response_pct|default:"—" }}</td></tr>
-            <tr class="kpi-table-row"><td>Supplier Dependency</td><td><span class="weight-tag">10%</span></td><td class="fw-bold">{{ assessment.dependency_score|default:"N/A" }}</td><td>—</td></tr>
+            <tr class="kpi-table-row"><td>Compliance / Conformity</td><td><span class="weight-tag">28%</span></td><td class="fw-bold">{{ assessment.compliance_score|default:"N/A" }}</td><td>{{ assessment.compliance_pct|default:"—" }}</td></tr>
+            <tr class="kpi-table-row"><td>Rejection / Quality</td><td><span class="weight-tag">28%</span></td><td class="fw-bold">{{ assessment.rejection_score|default:"N/A" }}</td><td>{{ assessment.rejection_pct|default:"—" }}</td></tr>
+            <tr class="kpi-table-row"><td>On-time Delivery</td><td><span class="weight-tag">16%</span></td><td class="fw-bold">{{ assessment.delivery_score|default:"N/A" }}</td><td>{{ assessment.delivery_pct|default:"—" }}</td></tr>
+            <tr class="kpi-table-row"><td>Response Performance</td><td><span class="weight-tag">8%</span></td><td class="fw-bold">{{ assessment.response_score|default:"N/A" }}</td><td>{{ assessment.response_pct|default:"—" }}</td></tr>
+            <tr class="kpi-table-row"><td>Supplier Criticality (Sec. G · 1=High Risk)</td><td><span class="weight-tag">20%</span></td><td class="fw-bold">{{ assessment.criticality_snapshot|default:assessment.supplier.criticality_score }} / 5</td><td>—</td></tr>
           </tbody>
         </table>
         {% if assessment.notes %}
@@ -32,8 +32,11 @@
   </div>
   <div class="col-lg-5 animate-in delay-1">
     <div class="detail-kpi-hero mb-3">
-      <div class="small opacity-75 mb-1">Overall KPI Score</div>
+      <div class="small opacity-75 mb-1">Overall Supplier Evaluation Score (80/20)</div>
       {% if assessment.overall_kpi %}<div class="kpi-big">{{ assessment.overall_kpi }}</div>{% else %}<div class="kpi-big" style="opacity:0.6">N/A</div>{% endif %}
+      <div class="small opacity-75 mb-2">
+        Performance (80%): <strong>{{ assessment.performance_score|default:"N/A" }}</strong> · Criticality (20%): <strong>{{ assessment.criticality_snapshot|default:assessment.supplier.criticality_score }} / 5</strong>
+      </div>
       <div class="mt-2 mb-3">
         {% if assessment.performance_band == 'SATISFACTORY' %}<span class="badge bg-success">Satisfactory ≥ 3.00</span>
         {% elif assessment.performance_band == 'UNSATISFACTORY' %}<span class="badge bg-warning text-dark">Enhanced 1.50–2.99</span>

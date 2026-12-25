@@ -16,11 +16,11 @@ from .models import (
 from .forms import SupplierForm, AssessmentForm, QUARTER_DATES, SupplierDocumentForm, CapabilityLineForm
 
 SCORE_FIELDS = [
-    ('compliance_score', 'Compliance / Conformity', '30%'),
-    ('rejection_score', 'Rejection / Quality', '30%'),
-    ('delivery_score', 'On-time Delivery', '20%'),
-    ('response_score', 'Response Performance', '10%'),
-    ('dependency_score', 'Supplier Dependency / Continuity', '10%'),
+    ('compliance_score', 'Compliance / Conformity', '28%'),
+    ('rejection_score', 'Rejection / Quality', '28%'),
+    ('delivery_score', 'On-time Delivery', '16%'),
+    ('response_score', 'Response Performance', '8%'),
+    ('dependency_score', 'Supplier Criticality (Sec. G)', '20%'),
 ]
 
 ALLOWED_DOC_EXTENSIONS = {'.pdf', '.png', '.jpg', '.jpeg', '.webp'}
@@ -148,6 +148,7 @@ def supplier_list(request):
     # Stats across full ASL in 1 query
     all_s = list(Supplier.objects.only(
         'id', 'status', 'date_expiry',
+        'service_impact', 'qualified_supplier_count',
         'criticality_product', 'criticality_regulatory', 'criticality_process', 'criticality_continuity'
     ))
     total_suppliers = len(all_s)
@@ -1808,11 +1809,11 @@ def supplier_scorecard(request, pk):
     metrics = []
     if assessment:
         rows_def = [
-            ('Quality Compliance & Conformity', '30%', assessment.compliance_score, 'compliance'),
-            ('Zero Rejection Quality Rate', '30%', assessment.rejection_score, 'rejection'),
-            ('On-Time Delivery (OTD)', '20%', assessment.delivery_score, 'delivery'),
-            ('Technical Response Time', '10%', assessment.response_score, 'response'),
-            ('Supply Continuity & Reliance', '10%', assessment.dependency_score, 'dependency'),
+            ('Quality Compliance & Conformity', '28%', assessment.compliance_score, 'compliance'),
+            ('Zero Rejection Quality Rate', '28%', assessment.rejection_score, 'rejection'),
+            ('On-Time Delivery (OTD)', '16%', assessment.delivery_score, 'delivery'),
+            ('Technical Response Time', '8%', assessment.response_score, 'response'),
+            ('Supplier Criticality (Sec. G)', '20%', assessment.criticality_snapshot or supplier.criticality_score, 'criticality'),
         ]
         for name, weight, score, key in rows_def:
             if score is None:
@@ -1836,11 +1837,11 @@ def supplier_scorecard(request, pk):
         period_label = f'{assessment.period} {assessment.year}'
     else:
         metrics = [
-            {'name': 'Quality Compliance & Conformity', 'weight': '30%', 'performance': '—', 'score': '—'},
-            {'name': 'Zero Rejection Quality Rate', 'weight': '30%', 'performance': '—', 'score': '—'},
-            {'name': 'On-Time Delivery (OTD)', 'weight': '20%', 'performance': '—', 'score': '—'},
-            {'name': 'Technical Response Time', 'weight': '10%', 'performance': '—', 'score': '—'},
-            {'name': 'Supply Continuity & Reliance', 'weight': '10%', 'performance': '—', 'score': '—'},
+            {'name': 'Quality Compliance & Conformity', 'weight': '28%', 'performance': '—', 'score': '—'},
+            {'name': 'Zero Rejection Quality Rate', 'weight': '28%', 'performance': '—', 'score': '—'},
+            {'name': 'On-Time Delivery (OTD)', 'weight': '16%', 'performance': '—', 'score': '—'},
+            {'name': 'Technical Response Time', 'weight': '8%', 'performance': '—', 'score': '—'},
+            {'name': 'Supplier Criticality (Sec. G)', 'weight': '20%', 'performance': '—', 'score': '—'},
         ]
         overall = None
         status = supplier.status

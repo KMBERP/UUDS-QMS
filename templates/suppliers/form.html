@@ -34,6 +34,19 @@
             </div>
           </div>
           <div class="form-section">
+            <div class="form-section-title">Supplier Criticality (UUDS-QP-05 Rev 10 · Section G)</div>
+            <div class="row g-2 align-items-end">
+              <div class="col-md-6"><label class="form-label">Service Impact</label>{{ form.service_impact }}</div>
+              <div class="col-md-3"><label class="form-label">Qualified Suppliers</label>{{ form.qualified_supplier_count }}</div>
+              <div class="col-md-3">
+                <div class="p-2 rounded text-center" style="background:rgba(0,242,254,0.1);border:1px solid rgba(0,242,254,0.35)">
+                  <div style="font-size:10px;color:#7DD3FC;text-transform:uppercase;font-weight:700">Score (1=High Risk)</div>
+                  <div id="critLivePreview" style="font-size:14px;font-weight:800;color:#00F2FE">—</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="form-section">
             <div class="form-section-title">Contact (optional)</div>
             <div class="row g-2">
               <div class="col-md-4"><label class="form-label">Contact Person</label>{{ form.contact_person }}</div>
@@ -287,6 +300,30 @@ function toggleDocExpiry() {
 if (docTypeSelect) {
   docTypeSelect.addEventListener('change', toggleDocExpiry);
   toggleDocExpiry();
+}
+
+// Live QP-05 Rev 10 Section G Criticality Matrix Preview
+const svcImpact = document.getElementById('id_service_impact');
+const qualCnt = document.getElementById('id_qualified_supplier_count');
+const critPreview = document.getElementById('critLivePreview');
+function updateCritPreview() {
+  if (!svcImpact || !qualCnt || !critPreview) return;
+  const cnt = Math.max(1, parseInt(qualCnt.value || '1', 10));
+  const col = cnt === 1 ? 0 : (cnt === 2 ? 1 : (cnt <= 4 ? 2 : 3));
+  const matrix = {
+    CRITICAL: [1, 2, 3, 4],
+    SIGNIFICANT: [2, 3, 4, 5],
+    ROUTINE: [3, 4, 5, 5],
+  };
+  const labels = {1: 'Very High', 2: 'High', 3: 'Medium', 4: 'Low', 5: 'Very Low'};
+  const score = (matrix[svcImpact.value] || matrix.SIGNIFICANT)[col];
+  critPreview.textContent = score + ' – ' + labels[score];
+  critPreview.style.color = score <= 2 ? '#FF2E63' : (score === 3 ? '#FF9E00' : '#00F5A0');
+}
+if (svcImpact && qualCnt) {
+  svcImpact.addEventListener('change', updateCritPreview);
+  qualCnt.addEventListener('input', updateCritPreview);
+  updateCritPreview();
 }
 </script>
 {% endblock %}
