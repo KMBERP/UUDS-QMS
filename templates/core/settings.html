@@ -76,7 +76,7 @@
     </div>
     <div class="p-4">
       {% if qp05_procedure and qp05_procedure.has_file %}
-      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 p-2 px-3 rounded-3" style="background:rgba(0,242,254,0.08);border:1px solid rgba(0,242,254,0.28);font-size:12.5px">
+      <div class="qp05-settings-status d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 p-2 px-3 rounded-3">
         <div>
           <i class="bi bi-file-earmark-pdf text-danger me-1"></i>
           <strong>{{ qp05_procedure.file_name }}</strong> ({{ qp05_procedure.size_display }})
@@ -87,6 +87,11 @@
           <i class="bi bi-download me-1"></i>Download
         </a>
       </div>
+      <style>
+        .qp05-settings-status { background: #e0f2fe; border: 1px solid #7dd3fc; color: #0f172a; font-size: 12.5px; }
+        body.theme-dark .qp05-settings-status { background: rgba(0,242,254,0.1); border-color: rgba(0,242,254,0.38); color: #F1F5F9; }
+        body.theme-dark .qp05-settings-status strong { color: #FFFFFF; }
+      </style>
       {% endif %}
       <form method="post" enctype="multipart/form-data">
         {% csrf_token %}

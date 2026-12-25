@@ -180,22 +180,22 @@
   </div>
 
   <!-- Controlled Procedure UUDS-QP-05 Banner -->
-  <div class="qms-info-strip" style="margin-top:0;margin-bottom:14px;justify-content:space-between;border-left:4px solid #00F2FE">
+  <div class="qms-info-strip qp05-dash-banner">
     <div style="display:flex;align-items:center;gap:14px;min-width:0;flex:1">
-      <div class="qms-kpi-icon icon-cyan" style="width:40px;height:40px;min-width:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px">
+      <div class="qms-kpi-icon icon-cyan" style="width:42px;height:42px;min-width:42px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:19px">
         <i class="bi bi-journal-bookmark-fill"></i>
       </div>
       <div style="min-width:0">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-          <strong style="font-size:14px;color:#fff">Controlled Procedure · UUDS-QP-05</strong>
+          <strong class="qp05-dash-title">Controlled Procedure · UUDS-QP-05</strong>
           <span class="qp05-nav-pill">{% if qp05_doc and qp05_doc.revision %}{{ qp05_doc.revision }}{% else %}Rev 10{% endif %}</span>
           {% if qp05_doc and qp05_doc.has_file %}
-          <span class="asl-badge badge-active" style="font-size:10.5px;padding:2px 8px">PDF Ready</span>
+          <span class="asl-badge badge-active" style="font-size:11px;padding:2px 9px">PDF Ready</span>
           {% else %}
-          <span class="asl-badge badge-medium" style="font-size:10.5px;padding:2px 8px">Awaiting PDF Upload</span>
+          <span class="asl-badge badge-medium" style="font-size:11px;padding:2px 9px">Awaiting PDF Upload</span>
           {% endif %}
         </div>
-        <div style="font-size:12px;color:#94A3B8;margin-top:2px">
+        <div class="qp05-dash-sub">
           {{ qp05_doc.title|default:"Vendor Evaluation, Approval & Surveillance" }} · Ref: {{ qp05_doc.document_ref|default:"UD-TP-002" }}
           {% if qp05_doc and qp05_doc.effective_date %} · Effective: {{ qp05_doc.effective_date|date:"d-M-Y" }}{% endif %}
         </div>
@@ -217,6 +217,17 @@
       {% endif %}
     </div>
   </div>
+  <style>
+    .qp05-dash-banner {
+      margin-top: 0; margin-bottom: 14px; justify-content: space-between;
+      border-left: 4px solid #0284c7;
+    }
+    .qp05-dash-title { font-size: 14.5px; font-weight: 800; color: #0f172a; }
+    .qp05-dash-sub { font-size: 12.5px; color: #334155; margin-top: 2px; font-weight: 500; }
+    body.theme-dark .qp05-dash-banner { border-left-color: #00F2FE !important; }
+    body.theme-dark .qp05-dash-title { color: #FFFFFF !important; }
+    body.theme-dark .qp05-dash-sub { color: #CBD5E1 !important; }
+  </style>
 
   <div class="qms-chart-grid">
     <div class="qms-card">
